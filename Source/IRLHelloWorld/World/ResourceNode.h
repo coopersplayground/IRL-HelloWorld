@@ -68,6 +68,14 @@ protected:
 	UPROPERTY()
 	TArray<TObjectPtr<USkeletalMesh>> FernMeshes;
 
+	// Scanned boulders (Megascans) — native materials, real collision
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMesh>> RockMeshes;
+
+	// Windswept coast tree from the Yongmeori pack (static mesh)
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> CoastTreeMesh;
+
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> RockMaterial;
 

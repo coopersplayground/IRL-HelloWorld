@@ -6,6 +6,7 @@
 #include "NPC/TraderNPC.h"
 #include "AI/NightCreature.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
@@ -114,6 +115,7 @@ void ASurvivalGameMode::SpawnWorldContent()
 	World->SpawnActor<APlayerStart>(APlayerStart::StaticClass(), StartLoc, FRotator::ZeroRotator, Params);
 
 	SpawnResourceNodes();
+	SpawnDecor(Terrain);
 	SpawnNavBounds();
 
 	// Trader near spawn — a squat yellowish cube is the PoC shopkeeper
@@ -160,6 +162,129 @@ void ASurvivalGameMode::SpawnResourceNodes()
 	SpawnRing(TreeCount, EItemId::Wood, ENodeVisual::Tree);
 	SpawnRing(RockCount, EItemId::Stone, ENodeVisual::Rock);
 	SpawnRing(BushCount, EItemId::Fiber, ENodeVisual::Bush);
+}
+
+// Non-harvestable set dressing: scanned rocks, coast trees and shrubs placed by
+// height band — beach rocks straddle the waterline, boulders sit inland.
+// Positions come from the analytic terrain height, so nothing lands on a prop.
+void ASurvivalGameMode::SpawnDecor(ATerrainActor* Terrain)
+{
+	UWorld* World = GetWorld();
+	if (!World || !Terrain) return;
+
+	struct FDecorMesh
+	{
+		const TCHAR* Path;
+		float MinZ, MaxZ;   // authored bounds at scale 1, for ground embedding
+		float BaseScale;
+	};
+
+	static const FDecorMesh BeachRocks[] = {
+		{ TEXT("/Game/Fab/Megascans/3D/Nordic_Beach_Rocks_ulznddxva/Medium/ulznddxva_tier_2/StaticMeshes/ulznddxva_tier_2.ulznddxva_tier_2"), -2.f, 81.f, 1.f },
+		{ TEXT("/Game/Fab/Megascans/3D/Nordic_Beach_Rocks_vcxmcjoqa/Medium/vcxmcjoqa_tier_2/StaticMeshes/vcxmcjoqa_tier_2.vcxmcjoqa_tier_2"), -5.f, 88.f, 1.f },
+		{ TEXT("/Game/Fab/Megascans/3D/Nordic_Beach_Rocks_vepkcelqx/Medium/vepkcelqx_tier_2/StaticMeshes/vepkcelqx_tier_2.vepkcelqx_tier_2"), -4.f, 236.f, 0.7f },
+		{ TEXT("/Game/Fab/Megascans/3D/Thai_Beach_Rocks_ueopcguga/Medium/ueopcguga_tier_2/StaticMeshes/ueopcguga_tier_2.ueopcguga_tier_2"), -1.f, 28.f, 2.f },
+		{ TEXT("/Game/Fab/Megascans/3D/Granite_Rocks_pfyss/Medium/pfyss_tier_2/StaticMeshes/pfyss_tier_2.pfyss_tier_2"), -2.f, 29.f, 2.5f },
+	};
+	static const FDecorMesh Boulders[] = {
+		{ TEXT("/Game/Fab/Megascans/3D/Mossy_Rocks_tixjbfdfa/Medium/tixjbfdfa_tier_2/StaticMeshes/tixjbfdfa_tier_2.tixjbfdfa_tier_2"), -1.f, 28.f, 3.f },
+		{ TEXT("/Game/Fab/Megascans/3D/Mossy_Rocks_tjmudcfda/Medium/tjmudcfda_tier_2/StaticMeshes/tjmudcfda_tier_2.tjmudcfda_tier_2"), -5.f, 23.f, 3.f },
+		{ TEXT("/Game/Fab/Megascans/3D/Volcanic_Dolerite_Rocks_qhEee/Medium/qhEee_tier_2/StaticMeshes/qhEee_tier_2.qhEee_tier_2"), -10.f, 62.f, 1.5f },
+		{ TEXT("/Game/Fab/Megascans/3D/Volcanic_Dolerite_Rocks_qhEgj/Medium/qhEgj_tier_2/StaticMeshes/qhEgj_tier_2.qhEgj_tier_2"), -1.f, 81.f, 1.5f },
+		{ TEXT("/Game/Fab/Quarry_Rocks/quarry_rocks/StaticMeshes/quarry_rocks.quarry_rocks"), -128.f, 395.f, 0.35f },
+	};
+	static const FDecorMesh Stones[] = {
+		{ TEXT("/Game/Fab/Megascans/3D/Granite_Rocks_pfyss/Medium/pfyss_tier_2/StaticMeshes/pfyss_tier_2.pfyss_tier_2"), -2.f, 29.f, 1.f },
+		{ TEXT("/Game/Fab/Megascans/3D/Thai_Beach_Rocks_ueopcguga/Medium/ueopcguga_tier_2/StaticMeshes/ueopcguga_tier_2.ueopcguga_tier_2"), -1.f, 28.f, 0.8f },
+		{ TEXT("/Game/Fab/Megascans/3D/Mossy_Rocks_tixjbfdfa/Medium/tixjbfdfa_tier_2/StaticMeshes/tixjbfdfa_tier_2.tixjbfdfa_tier_2"), -1.f, 28.f, 0.7f },
+	};
+	static const FDecorMesh CoastTrees[] = {
+		{ TEXT("/Game/YongmeoriCoast/Mesh/Foliage/SM_YMC_Tree_02.SM_YMC_Tree_02"), -2.f, 453.f, 1.3f },
+	};
+	static const FDecorMesh Shrubs[] = {
+		{ TEXT("/Game/YongmeoriCoast/Mesh/Foliage/SM_YMC_Bush_01_Large.SM_YMC_Bush_01_Large"), 0.f, 324.f, 1.f },
+		{ TEXT("/Game/YongmeoriCoast/Mesh/Foliage/SM_YMC_Bush_01_Medium.SM_YMC_Bush_01_Medium"), 0.f, 259.f, 1.2f },
+		{ TEXT("/Game/YongmeoriCoast/Mesh/Foliage/SM_YMC_Bush_02_A.SM_YMC_Bush_02_A"), 0.f, 234.f, 1.2f },
+		{ TEXT("/Game/YongmeoriCoast/Mesh/Foliage/SM_YMC_Bush_02_C.SM_YMC_Bush_02_C"), 0.f, 168.f, 1.5f },
+		{ TEXT("/Game/YongmeoriCoast/Mesh/Foliage/SM_YMC_Bush_02_E.SM_YMC_Bush_02_E"), 0.f, 102.f, 1.8f },
+	};
+
+	FRandomStream Rng(777); // fixed seed: same island dressing every session
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	auto Scatter = [&](const FDecorMesh* Set, int32 SetNum, int32 Count,
+		float GroundZMin, float GroundZMax, float ScaleMin, float ScaleMax)
+	{
+		TArray<const FDecorMesh*> Descs;
+		TArray<UStaticMesh*> Meshes;
+		for (int32 m = 0; m < SetNum; ++m)
+		{
+			if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, Set[m].Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+			{
+				Descs.Add(&Set[m]);
+				Meshes.Add(M);
+			}
+		}
+		if (Meshes.Num() == 0) return;
+
+		for (int32 i = 0; i < Count; ++i)
+		{
+			FVector Loc = FVector::ZeroVector;
+			bool bOk = false;
+			for (int32 Try = 0; Try < 16; ++Try)
+			{
+				const float Angle = Rng.FRandRange(0.f, 2.f * PI);
+				const float Radius = Rng.FRandRange(WorldRadiusMin * 0.5f, WorldRadius);
+				const float X = FMath::Cos(Angle) * Radius, Y = FMath::Sin(Angle) * Radius;
+				const float Z = Terrain->HeightAtWorld(X, Y);
+				if (Z >= GroundZMin && Z <= GroundZMax)
+				{
+					Loc = FVector(X, Y, Z);
+					bOk = true;
+					break;
+				}
+			}
+			if (!bOk) continue;
+
+			const int32 Pick = Rng.RandRange(0, Meshes.Num() - 1);
+			const FDecorMesh& D = *Descs[Pick];
+			const float S = D.BaseScale * Rng.FRandRange(ScaleMin, ScaleMax);
+
+			// Sit on the LOWEST ground under the footprint, then sink 10% — a rock
+			// embedded at its center point hangs off the downhill edge on slopes.
+			const float FootR = FMath::Max(Meshes[Pick]->GetBounds().BoxExtent.X, Meshes[Pick]->GetBounds().BoxExtent.Y) * S * 0.45f;
+			float MinG = Loc.Z;
+			for (const FVector2D& Off : { FVector2D(FootR, 0.f), FVector2D(-FootR, 0.f), FVector2D(0.f, FootR), FVector2D(0.f, -FootR) })
+			{
+				MinG = FMath::Min(MinG, Terrain->HeightAtWorld(Loc.X + Off.X, Loc.Y + Off.Y));
+			}
+			Loc.Z = MinG - D.MinZ * S - 0.10f * (D.MaxZ - D.MinZ) * S;
+			const FRotator Rot(Rng.FRandRange(-6.f, 6.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-6.f, 6.f));
+
+			if (AStaticMeshActor* A = World->SpawnActor<AStaticMeshActor>(Loc, Rot, Params))
+			{
+				A->SetReplicates(true);
+				A->SetActorScale3D(FVector(S));
+				if (UStaticMeshComponent* C = A->GetStaticMeshComponent())
+				{
+					C->SetMobility(EComponentMobility::Static);
+					C->SetStaticMesh(Meshes[Pick]);
+				}
+			}
+		}
+	};
+
+	// Beach rocks: straddle the waterline (sea level ~35uu), some half-submerged
+	Scatter(BeachRocks, UE_ARRAY_COUNT(BeachRocks), 55, -140.f, 130.f, 0.8f, 1.9f);
+	// Boulders: inland hills
+	Scatter(Boulders, UE_ARRAY_COUNT(Boulders), 40, 150.f, 100000.f, 0.9f, 2.2f);
+	// Stones: small scatter everywhere above the beach
+	Scatter(Stones, UE_ARRAY_COUNT(Stones), 70, 60.f, 100000.f, 0.7f, 1.6f);
+	// Windswept trees: just above the beach band
+	Scatter(CoastTrees, UE_ARRAY_COUNT(CoastTrees), 14, 140.f, 650.f, 1.0f, 1.8f);
+	// Shrubs: inland ground cover
+	Scatter(Shrubs, UE_ARRAY_COUNT(Shrubs), 40, 150.f, 100000.f, 0.8f, 1.6f);
 }
 
 void ASurvivalGameMode::SpawnNavBounds()

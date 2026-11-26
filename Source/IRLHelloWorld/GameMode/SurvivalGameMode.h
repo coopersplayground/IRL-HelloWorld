@@ -34,10 +34,10 @@ protected:
 	int32 TreeCount = 60;
 
 	UPROPERTY(EditDefaultsOnly, Category="World")
-	int32 RockCount = 25;
+	int32 RockCount = 30;
 
 	UPROPERTY(EditDefaultsOnly, Category="World")
-	int32 BushCount = 20;
+	int32 BushCount = 35;
 
 	UPROPERTY(EditDefaultsOnly, Category="World")
 	float WorldRadius = 8000.f;   // spread across the 192m island
@@ -64,5 +64,6 @@ public:
 private:
 	float FindGroundZ(const FVector& XY) const;
 	void SpawnResourceNodes();
+	void SpawnDecor(class ATerrainActor* Terrain);
 	void SpawnNavBounds();
 };

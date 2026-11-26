@@ -59,16 +59,34 @@ void AResourceNode::LoadOptionalAssets()
 	bOptionalAssetsLoaded = true;
 	for (const TCHAR* Path : {
 		TEXT("/Game/Megaplant_Library/Tree_Utah_Juniper/Tree_Utah_Juniper_01/Tree_Utah_Juniper_01_A.Tree_Utah_Juniper_01_A"),
-		TEXT("/Game/Megaplant_Library/Tree_Utah_Juniper/Tree_Utah_Juniper_01/Tree_Utah_Juniper_01_B.Tree_Utah_Juniper_01_B") })
+		TEXT("/Game/Megaplant_Library/Tree_Utah_Juniper/Tree_Utah_Juniper_01/Tree_Utah_Juniper_01_B.Tree_Utah_Juniper_01_B"),
+		TEXT("/Game/Megaplant_Library/Tree_Utah_Juniper/Tree_Utah_Juniper_01/Tree_Utah_Juniper_01_C.Tree_Utah_Juniper_01_C"),
+		TEXT("/Game/Megaplant_Library/Tree_Utah_Juniper/Tree_Utah_Juniper_01/Tree_Utah_Juniper_01_D.Tree_Utah_Juniper_01_D") })
 	{
 		if (USkeletalMesh* M = LoadObject<USkeletalMesh>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet)) TreeMeshes.Add(M);
 	}
 	for (const TCHAR* Path : {
 		TEXT("/Game/Megaplant_Library/Plant_Bracken_Fern/Plant_Bracken_Fern_01/Plant_Bracken_Fern_01_A.Plant_Bracken_Fern_01_A"),
-		TEXT("/Game/Megaplant_Library/Plant_Bracken_Fern/Plant_Bracken_Fern_01/Plant_Bracken_Fern_01_B.Plant_Bracken_Fern_01_B") })
+		TEXT("/Game/Megaplant_Library/Plant_Bracken_Fern/Plant_Bracken_Fern_01/Plant_Bracken_Fern_01_B.Plant_Bracken_Fern_01_B"),
+		TEXT("/Game/Megaplant_Library/Plant_Bulrush/Plant_Bulrush_01/Plant_Common_Bulrush_01_A.Plant_Common_Bulrush_01_A"),
+		TEXT("/Game/Megaplant_Library/Plant_Bulrush/Plant_Bulrush_01/Plant_Common_Bulrush_01_B.Plant_Common_Bulrush_01_B") })
 	{
 		if (USkeletalMesh* M = LoadObject<USkeletalMesh>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet)) FernMeshes.Add(M);
 	}
+	// Scanned rocks — normalised to node size at spawn, so pack sizes don't matter
+	for (const TCHAR* Path : {
+		TEXT("/Game/Fab/Megascans/3D/Mossy_Rocks_tixjbfdfa/Medium/tixjbfdfa_tier_2/StaticMeshes/tixjbfdfa_tier_2.tixjbfdfa_tier_2"),
+		TEXT("/Game/Fab/Megascans/3D/Mossy_Rocks_tjmudcfda/Medium/tjmudcfda_tier_2/StaticMeshes/tjmudcfda_tier_2.tjmudcfda_tier_2"),
+		TEXT("/Game/Fab/Megascans/3D/Nordic_Beach_Rocks_ulznddxva/Medium/ulznddxva_tier_2/StaticMeshes/ulznddxva_tier_2.ulznddxva_tier_2"),
+		TEXT("/Game/Fab/Megascans/3D/Nordic_Beach_Rocks_vcxmcjoqa/Medium/vcxmcjoqa_tier_2/StaticMeshes/vcxmcjoqa_tier_2.vcxmcjoqa_tier_2"),
+		TEXT("/Game/Fab/Megascans/3D/Volcanic_Dolerite_Rocks_qhEee/Medium/qhEee_tier_2/StaticMeshes/qhEee_tier_2.qhEee_tier_2"),
+		TEXT("/Game/Fab/Megascans/3D/Volcanic_Dolerite_Rocks_qhEgj/Medium/qhEgj_tier_2/StaticMeshes/qhEgj_tier_2.qhEgj_tier_2"),
+		TEXT("/Game/Fab/Megascans/3D/Thai_Beach_Rocks_ueopcguga/Medium/ueopcguga_tier_2/StaticMeshes/ueopcguga_tier_2.ueopcguga_tier_2"),
+		TEXT("/Game/Fab/Megascans/3D/Granite_Rocks_pfyss/Medium/pfyss_tier_2/StaticMeshes/pfyss_tier_2.pfyss_tier_2") })
+	{
+		if (UStaticMesh* M = LoadObject<UStaticMesh>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet)) RockMeshes.Add(M);
+	}
+	CoastTreeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/YongmeoriCoast/Mesh/Foliage/SM_YMC_Tree_02.SM_YMC_Tree_02"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	RockMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Rock.M_Rock"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 }
 
@@ -216,6 +234,14 @@ void AResourceNode::ApplyVisual()
 	{
 	case ENodeVisual::Tree:
 	{
+		if (CoastTreeMesh && Rng.FRand() < 0.25f)
+		{
+			// Windswept coast tree (static mesh) + invisible trunk collider
+			const float TS = S * 1.7f;
+			SetNativePart(Canopy, CoastTreeMesh, FVector::ZeroVector, FVector(TS), FRotator(0.f, Yaw, 0.f));
+			SetCollider(CylinderMesh, FVector(0.f, 0.f, 110.f * TS), FVector(0.7f * TS, 0.7f * TS, 2.2f * TS));
+			break;
+		}
 		if (TreeMeshes.Num() > 0)
 		{
 			// Scanned tree + invisible trunk collider
@@ -251,6 +277,38 @@ void AResourceNode::ApplyVisual()
 
 	case ENodeVisual::Rock:
 	{
+		if (RockMeshes.Num() > 0)
+		{
+			// Scanned boulder, normalised to harvestable-node size; embedded ~15%
+			// into the ground so it sits like a real rock on slopes.
+			auto PlaceRock = [&](UStaticMeshComponent* Part, const FVector& OffsetXY, float TargetSize)
+			{
+				UStaticMesh* R = RockMeshes[Rng.RandRange(0, RockMeshes.Num() - 1)];
+				const FBoxSphereBounds B = R->GetBounds();
+				const float DiameterXY = 2.f * FMath::Max(B.BoxExtent.X, B.BoxExtent.Y);
+				const float RS = TargetSize / FMath::Max(DiameterXY, 1.f);
+				const float MinZ = B.Origin.Z - B.BoxExtent.Z;
+				// Trace real ground at the offset — slopes make Z differ from the
+				// node origin, which is what floated satellite rocks before.
+				float RelZ = OffsetXY.Z;
+				const FVector Origin = GetActorLocation();
+				const FVector AtXY = Origin + OffsetXY;
+				FHitResult Hit;
+				if (GetWorld()->LineTraceSingleByChannel(Hit, FVector(AtXY.X, AtXY.Y, Origin.Z + 800.f), FVector(AtXY.X, AtXY.Y, Origin.Z - 800.f), ECC_WorldStatic))
+				{
+					RelZ = Hit.ImpactPoint.Z - Origin.Z;
+				}
+				const FVector Loc = FVector(OffsetXY.X, OffsetXY.Y, RelZ - MinZ * RS - 0.15f * 2.f * B.BoxExtent.Z * RS);
+				const FRotator Tilt(Rng.FRandRange(-8.f, 8.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-8.f, 8.f));
+				SetNativePart(Part, R, Loc, FVector(RS), Tilt);
+			};
+			PlaceRock(Mesh, FVector::ZeroVector, Rng.FRandRange(230.f, 460.f));
+			if (Rng.FRand() < 0.6f)
+			{
+				PlaceRock(Canopy, Off(150, 40, 0), Rng.FRandRange(110.f, 210.f));
+			}
+			break;
+		}
 		const FLinearColor Stone = Shade(FLinearColor(0.2f, 0.19f, 0.18f));
 		const FRotator Tilt(Rng.FRandRange(-12.f, 12.f), Yaw, Rng.FRandRange(-12.f, 12.f));
 		SetPart(Mesh, SphereMesh, Off(0, 0, 35), FVector(2.4f, 1.8f, 1.3f) * S, Stone, Tilt, RockMaterial);
