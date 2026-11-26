@@ -2,6 +2,7 @@
 #include "UI/SurvivalHUD.h"
 #include "Characters/SurvivalCharacter.h"
 #include "World/ResourceNode.h"
+#include "World/TerrainActor.h"
 #include "NPC/TraderNPC.h"
 #include "AI/NightCreature.h"
 #include "Engine/StaticMesh.h"
@@ -55,6 +56,11 @@ void ASurvivalGameMode::SpawnWorldContent()
 
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+
+	// Terrain first — everything below traces down onto it for placement.
+	// Generate() is called directly because BeginPlay hasn't run yet (InitGame).
+	ATerrainActor* Terrain = World->SpawnActor<ATerrainActor>(ATerrainActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Params);
+	if (Terrain) Terrain->Generate();
 
 	// Ensure a PlayerStart exists so spawning works regardless of the template map
 	const FVector SpawnXY(0.f, 0.f, 0.f);

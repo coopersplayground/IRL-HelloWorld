@@ -17,6 +17,7 @@ public class IRLHelloWorld : ModuleRules
 			"NetCore",
 			"AIModule",
 			"NavigationSystem",
+			"ProceduralMeshComponent",
 			"UMG"
 		});
 

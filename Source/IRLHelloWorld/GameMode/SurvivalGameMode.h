@@ -40,10 +40,10 @@ protected:
 	int32 BushCount = 20;
 
 	UPROPERTY(EditDefaultsOnly, Category="World")
-	float WorldRadius = 2500.f;
+	float WorldRadius = 8000.f;   // spread across the 192m island
 
 	UPROPERTY(EditDefaultsOnly, Category="World")
-	float WorldRadiusMin = 400.f;
+	float WorldRadiusMin = 1200.f; // clear of the 25m spawn pad
 
 	// Simple day/night driven spawner for the PoC night wave.
 	UPROPERTY(EditDefaultsOnly, Category="Night")
