@@ -1,0 +1,74 @@
+#include "World/ResourceNode.h"
+#include "Components/InventoryComponent.h"
+#include "Net/UnrealNetwork.h"
+
+AResourceNode::AResourceNode()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	bReplicates = true;
+
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	RootComponent = Mesh;
+
+	HitsRemaining = MaxHits;
+}
+
+void AResourceNode::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AResourceNode, HitsRemaining);
+}
+
+void AResourceNode::Interact_Implementation(AActor* Interactor)
+{
+	Harvest(Interactor);
+}
+
+FText AResourceNode::GetInteractPrompt_Implementation() const
+{
+	return NSLOCTEXT("Interact", "Harvest", "Harvest");
+}
+
+void AResourceNode::Harvest(AActor* Harvester, int32 ToolTier)
+{
+	if (!HasAuthority() || HitsRemaining <= 0.f) return;
+
+	HitsRemaining -= 1.f;
+
+	if (UInventoryComponent* Inv = Harvester ? Harvester->FindComponentByClass<UInventoryComponent>() : nullptr)
+	{
+		Inv->AddItem(YieldPerHit.ItemId, YieldPerHit.Count);
+	}
+
+	if (HitsRemaining <= 0.f)
+	{
+		Deplete();
+	}
+}
+
+void AResourceNode::Deplete()
+{
+	SetActorHiddenInGame(true);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	if (RespawnSeconds > 0.f)
+	{
+		FTimerHandle Timer;
+		GetWorldTimerManager().SetTimer(Timer, this, &AResourceNode::Respawn, RespawnSeconds, false);
+	}
+	else
+	{
+		Destroy();
+	}
+}
+
+void AResourceNode::Respawn()
+{
+	HitsRemaining = MaxHits;
+	SetActorHiddenInGame(false);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+}
+
+void AResourceNode::OnRep_HitsRemaining()
+{
+}
