@@ -298,7 +298,7 @@ void AResourceNode::ApplyVisual()
 				{
 					RelZ = Hit.ImpactPoint.Z - Origin.Z;
 				}
-				const FVector Loc = FVector(OffsetXY.X, OffsetXY.Y, RelZ - MinZ * RS - 0.15f * 2.f * B.BoxExtent.Z * RS);
+				const FVector Loc = FVector(OffsetXY.X, OffsetXY.Y, RelZ - MinZ * RS - 0.22f * 2.f * B.BoxExtent.Z * RS);
 				const FRotator Tilt(Rng.FRandRange(-8.f, 8.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-8.f, 8.f));
 				SetNativePart(Part, R, Loc, FVector(RS), Tilt);
 			};

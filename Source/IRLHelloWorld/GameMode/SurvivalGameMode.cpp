@@ -251,15 +251,17 @@ void ASurvivalGameMode::SpawnDecor(ATerrainActor* Terrain)
 			const FDecorMesh& D = *Descs[Pick];
 			const float S = D.BaseScale * Rng.FRandRange(ScaleMin, ScaleMax);
 
-			// Sit on the LOWEST ground under the footprint, then sink 10% — a rock
-			// embedded at its center point hangs off the downhill edge on slopes.
-			const float FootR = FMath::Max(Meshes[Pick]->GetBounds().BoxExtent.X, Meshes[Pick]->GetBounds().BoxExtent.Y) * S * 0.45f;
+			// Sit on the LOWEST ground under the footprint, then sink 22% — a rock
+			// embedded at its center point hangs off the downhill edge on slopes,
+			// and a bounds-bottom vertex is usually a thin shard below the visible bulk.
+			const float FootR = FMath::Max(Meshes[Pick]->GetBounds().BoxExtent.X, Meshes[Pick]->GetBounds().BoxExtent.Y) * S * 0.5f;
 			float MinG = Loc.Z;
-			for (const FVector2D& Off : { FVector2D(FootR, 0.f), FVector2D(-FootR, 0.f), FVector2D(0.f, FootR), FVector2D(0.f, -FootR) })
+			for (int32 k = 0; k < 8; ++k)
 			{
-				MinG = FMath::Min(MinG, Terrain->HeightAtWorld(Loc.X + Off.X, Loc.Y + Off.Y));
+				const float A = k * PI * 0.25f;
+				MinG = FMath::Min(MinG, Terrain->HeightAtWorld(Loc.X + FMath::Cos(A) * FootR, Loc.Y + FMath::Sin(A) * FootR));
 			}
-			Loc.Z = MinG - D.MinZ * S - 0.10f * (D.MaxZ - D.MinZ) * S;
+			Loc.Z = MinG - D.MinZ * S - 0.22f * (D.MaxZ - D.MinZ) * S;
 			const FRotator Rot(Rng.FRandRange(-6.f, 6.f), Rng.FRandRange(0.f, 360.f), Rng.FRandRange(-6.f, 6.f));
 
 			if (AStaticMeshActor* A = World->SpawnActor<AStaticMeshActor>(Loc, Rot, Params))
