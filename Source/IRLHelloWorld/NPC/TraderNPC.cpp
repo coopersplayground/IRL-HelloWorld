@@ -1,30 +1,36 @@
 #include "NPC/TraderNPC.h"
 #include "Components/InventoryComponent.h"
 #include "UObject/ConstructorHelpers.h"
-#include "Engine/StaticMesh.h"
-#include "Materials/MaterialInstanceDynamic.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Animation/AnimationAsset.h"
 
 ATraderNPC::ATraderNPC()
 {
 	PrimaryActorTick.bCanEverTick = false;
 	bReplicates = true;
 
-	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
-	RootComponent = Mesh;
+	Capsule = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Capsule"));
+	Capsule->InitCapsuleSize(38.f, 88.f);
+	Capsule->SetCollisionProfileName(TEXT("Pawn"));
+	Capsule->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block); // interact trace
+	RootComponent = Capsule;
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	if (Cube.Succeeded())
+	// Human trader: mannequin (Quinn) standing in an idle loop
+	Mesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Mesh"));
+	Mesh->SetupAttachment(Capsule);
+	Mesh->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -88.f), FRotator(0.f, -90.f, 0.f));
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> BodyMesh(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"));
+	static ConstructorHelpers::FObjectFinder<UAnimationAsset> Idle(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle.MM_Idle"));
+	if (BodyMesh.Succeeded()) Mesh->SetSkeletalMesh(BodyMesh.Object);
+	if (Idle.Succeeded())
 	{
-		Mesh->SetStaticMesh(Cube.Object);
-	}
-	Mesh->SetRelativeScale3D(FVector(0.6f, 0.6f, 1.7f));
-
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BaseMat(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-	if (BaseMat.Succeeded())
-	{
-		UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(BaseMat.Object, this);
-		Mat->SetVectorParameterValue("Color", FLinearColor(0.95f, 0.8f, 0.1f));
-		Mesh->SetMaterial(0, Mat);
+		Mesh->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+		Mesh->AnimationData.AnimToPlay = Idle.Object;
+		Mesh->AnimationData.bSavedLooping = true;
+		Mesh->AnimationData.bSavedPlaying = true;
 	}
 
 	// The PoC's entire economy: 10 wood buys a stone axe.

@@ -49,7 +49,24 @@ protected:
 	TObjectPtr<UStaticMeshComponent> Mesh;   // trunk / rock / bush body
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
-	TObjectPtr<UStaticMeshComponent> Canopy; // leaves — trees only
+	TObjectPtr<UStaticMeshComponent> Canopy; // foliage / secondary lumps
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	TObjectPtr<UStaticMeshComponent> Canopy2;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	TObjectPtr<UStaticMeshComponent> Canopy3;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> SphereMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> CylinderMesh;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> ConeMesh;
+
+	virtual void BeginPlay() override;
 
 	UPROPERTY(EditDefaultsOnly, Category="Harvest")
 	float MaxHits = 5.f;
@@ -68,6 +85,7 @@ protected:
 
 	void ApplyVisual();
 	void TintPart(UStaticMeshComponent* Part, const FLinearColor& Color);
+	void SetPart(UStaticMeshComponent* Part, UStaticMesh* Shape, const FVector& Loc, const FVector& Scale, const FLinearColor& Color, const FRotator& Rot = FRotator::ZeroRotator);
 
 	// Cached in ctor (FObjectFinder only legal there) for runtime tinting
 	UPROPERTY()

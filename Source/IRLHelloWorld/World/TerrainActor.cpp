@@ -1,7 +1,10 @@
 #include "World/TerrainActor.h"
 #include "ProceduralMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
-#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Components/PostProcessComponent.h"
 
 ATerrainActor::ATerrainActor()
 {
@@ -12,11 +15,29 @@ ATerrainActor::ATerrainActor()
 	RootComponent = ProcMesh;
 	ProcMesh->bUseAsyncCooking = false; // collision must exist before nodes sample ground
 
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BaseMat(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BaseMat(TEXT("/Game/Materials/M_Terrain.M_Terrain"));
 	if (BaseMat.Succeeded())
 	{
 		BaseMaterial = BaseMat.Object;
 	}
+
+	PostFX = CreateDefaultSubobject<UPostProcessComponent>(TEXT("PostFX"));
+	PostFX->SetupAttachment(ProcMesh);
+	PostFX->bUnbound = true;
+	PostFX->Settings.bOverride_AutoExposureBias = true;
+	PostFX->Settings.AutoExposureBias = -1.1f;
+
+	// Sea: one big glossy sheet that also hides the template map's grid floor
+	Water = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Water"));
+	Water->SetupAttachment(ProcMesh);
+	Water->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Water->SetCastShadow(false);
+	Water->SetRelativeLocation(FVector(0.f, 0.f, SeaLevel));
+	Water->SetRelativeScale3D(FVector(4000.f, 4000.f, 1.f));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> WaterMat(TEXT("/Game/Materials/M_Water.M_Water"));
+	if (Plane.Succeeded()) Water->SetStaticMesh(Plane.Object);
+	if (WaterMat.Succeeded()) Water->SetMaterial(0, WaterMat.Object);
 }
 
 void ATerrainActor::BeginPlay()
@@ -73,7 +94,7 @@ void ATerrainActor::Generate()
 			const float WX = X * CellSize - Half;
 			const float WY = Y * CellSize - Half;
 			Vertices[I] = FVector(WX, WY, HeightAtWorld(WX, WY));
-			UVs[I] = FVector2D(X, Y) * 0.05f;
+			UVs[I] = FVector2D(WX, WY) / 400.f; // 4m texture repeat
 		}
 	}
 
@@ -97,12 +118,24 @@ void ATerrainActor::Generate()
 	}
 	for (FVector& N : Normals) N = N.IsNearlyZero() ? FVector::UpVector : N.GetSafeNormal();
 
-	ProcMesh->CreateMeshSection(0, Vertices, Triangles, Normals, UVs, {}, {}, true);
+	// Ground cover by height and slope: sand at the shore, rock on steep faces, grass elsewhere
+	TArray<FLinearColor> Colors;
+	Colors.SetNumUninitialized(Vertices.Num());
+	const FLinearColor Grass(0.10f, 0.19f, 0.05f), DryGrass(0.21f, 0.22f, 0.08f), Rock(0.13f, 0.125f, 0.115f), Sand(0.5f, 0.42f, 0.27f);
+	for (int32 I = 0; I < Vertices.Num(); ++I)
+	{
+		const FVector& V = Vertices[I];
+		const float Patch = FMath::PerlinNoise2D(FVector2D(V.X, V.Y) * 0.0011f + FVector2D(11.1f, 5.7f)) * 0.5f + 0.5f;
+		FLinearColor C = FMath::Lerp(Grass, DryGrass, FMath::SmoothStep(0.35f, 0.75f, Patch));
+		C = FMath::Lerp(Rock, C, FMath::SmoothStep(0.80f, 0.92f, (float)Normals[I].Z));
+		C = FMath::Lerp(Sand, C, FMath::SmoothStep(SeaLevel + 15.f, SeaLevel + 90.f, (float)V.Z));
+		Colors[I] = C;
+	}
+
+	ProcMesh->CreateMeshSection_LinearColor(0, Vertices, Triangles, Normals, UVs, Colors, {}, true, false);
 
 	if (BaseMaterial)
 	{
-		UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(BaseMaterial, this);
-		Mat->SetVectorParameterValue("Color", FLinearColor(0.28f, 0.45f, 0.2f));
-		ProcMesh->SetMaterial(0, Mat);
+		ProcMesh->SetMaterial(0, BaseMaterial);
 	}
 }

@@ -43,6 +43,25 @@ void ASurvivalGameMode::BeginPlay()
 				PC->ConsoleCommand(TEXT("HighResShot 1280x720"));
 			}
 		}, 12.f, false);
+
+		// Optional viewpoint: -IRLShotAt=X,Y,Yaw,Pitch
+		FString At;
+		TArray<FString> Parts;
+		if (FParse::Value(FCommandLine::Get(), TEXT("IRLShotAt="), At, false) && At.ParseIntoArray(Parts, TEXT(",")) == 4)
+		{
+			const FVector XY(FCString::Atof(*Parts[0]), FCString::Atof(*Parts[1]), 0.f);
+			const FRotator Rot(FCString::Atof(*Parts[3]), FCString::Atof(*Parts[2]), 0.f);
+			FTimerHandle MoveTimer;
+			GetWorldTimerManager().SetTimer(MoveTimer, [this, XY, Rot]()
+			{
+				APlayerController* PC = GetWorld()->GetFirstPlayerController();
+				if (PC && PC->GetPawn())
+				{
+					PC->GetPawn()->SetActorLocation(FVector(XY.X, XY.Y, FindGroundZ(XY) + 120.f));
+					PC->SetControlRotation(Rot);
+				}
+			}, 6.f, false);
+		}
 	}
 
 	if (NightCreatureClass && DayLengthSeconds > 0.f)
@@ -93,7 +112,7 @@ void ASurvivalGameMode::SpawnWorldContent()
 	// Trader near spawn — a squat yellowish cube is the PoC shopkeeper
 	const FVector TraderXY(600.f, 0.f, 0.f);
 	const FVector TraderLoc(TraderXY.X, TraderXY.Y, FindGroundZ(TraderXY) + 90.f);
-	World->SpawnActor<APawn>(TraderClass, TraderLoc, FRotator::ZeroRotator, Params);
+	World->SpawnActor<APawn>(TraderClass, TraderLoc, FRotator(0.f, 180.f, 0.f), Params);
 }
 
 void ASurvivalGameMode::SpawnResourceNodes()
@@ -107,10 +126,17 @@ void ASurvivalGameMode::SpawnResourceNodes()
 	{
 		for (int32 i = 0; i < Count; ++i)
 		{
-			const float Angle = FMath::FRandRange(0.f, 2.f * PI);
-			const float Radius = FMath::FRandRange(WorldRadiusMin, WorldRadius);
-			const FVector XY(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, 0.f);
-			const FVector Loc(XY.X, XY.Y, FindGroundZ(XY));
+			// Re-roll positions that land in the sea or on the beach
+			FVector Loc = FVector::ZeroVector;
+			for (int32 Try = 0; Try < 10; ++Try)
+			{
+				const float Angle = FMath::FRandRange(0.f, 2.f * PI);
+				const float Radius = FMath::FRandRange(WorldRadiusMin, WorldRadius);
+				const FVector XY(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, 0.f);
+				Loc = FVector(XY.X, XY.Y, FindGroundZ(XY));
+				if (Loc.Z > 130.f) break;
+			}
+			if (Loc.Z <= 130.f) continue;
 
 			if (AResourceNode* Node = GetWorld()->SpawnActor<AResourceNode>(ResourceNodeClass, Loc, FRotator::ZeroRotator, Params))
 			{

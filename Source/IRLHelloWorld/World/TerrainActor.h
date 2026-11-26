@@ -28,8 +28,18 @@ protected:
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UProceduralMeshComponent> ProcMesh;
 
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> Water;
+
+	// World-wide grade: the template map's auto exposure washes everything out
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<class UPostProcessComponent> PostFX;
+
 	UPROPERTY()
 	TObjectPtr<UMaterialInterface> BaseMaterial;
+
+	UPROPERTY(EditDefaultsOnly)
+	float SeaLevel = 35.f;
 
 	// Grid: Cells x Cells quads, each CellSize uu on a side.
 	UPROPERTY(EditDefaultsOnly)
