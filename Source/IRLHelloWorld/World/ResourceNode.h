@@ -27,7 +27,11 @@ public:
 	UPROPERTY(EditAnywhere, Category="Harvest")
 	FItemStack YieldPerHit;
 
-	// Tint the cube — green trees, gray rocks, etc.
+	// Replicated tint — material overrides don't replicate, so the
+	// color itself does and clients re-apply it via OnRep.
+	UPROPERTY(ReplicatedUsing=OnRep_TintColor)
+	FLinearColor TintColor = FLinearColor::White;
+
 	void Tint(const FLinearColor& Color);
 
 protected:
@@ -45,6 +49,9 @@ protected:
 
 	UFUNCTION()
 	void OnRep_HitsRemaining();
+
+	UFUNCTION()
+	void OnRep_TintColor();
 
 	void Deplete();
 	void Respawn();

@@ -54,6 +54,8 @@ protected:
 
 	FTimerHandle NightTimer;
 
+public:
+	// Debug: force the wave now (bound to N for playtests)
 	void TriggerNightWave();
 
 private:

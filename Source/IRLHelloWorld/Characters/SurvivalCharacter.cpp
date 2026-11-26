@@ -5,6 +5,7 @@
 #include "World/Interactable.h"
 #include "World/ResourceNode.h"
 #include "Building/BuildablePiece.h"
+#include "GameMode/SurvivalGameMode.h"
 #include "Net/UnrealNetwork.h"
 
 ASurvivalCharacter::ASurvivalCharacter()
@@ -47,6 +48,7 @@ void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 	PlayerInputComponent->BindAction("SelectWall", IE_Pressed, this, &ASurvivalCharacter::SelectWall);
 	PlayerInputComponent->BindAction("SelectDoor", IE_Pressed, this, &ASurvivalCharacter::SelectDoor);
 	PlayerInputComponent->BindAction("SelectCampfire", IE_Pressed, this, &ASurvivalCharacter::SelectCampfire);
+	PlayerInputComponent->BindAction("ForceNight", IE_Pressed, this, &ASurvivalCharacter::ForceNight);
 }
 
 void ASurvivalCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -162,4 +164,17 @@ void ASurvivalCharacter::ApplyDamage(float Amount)
 {
 	if (!HasAuthority()) return;
 	Health = FMath::Max(0.f, Health - Amount);
+}
+
+void ASurvivalCharacter::ForceNight()
+{
+	ServerForceNight();
+}
+
+void ASurvivalCharacter::ServerForceNight_Implementation()
+{
+	if (ASurvivalGameMode* GM = GetWorld()->GetAuthGameMode<ASurvivalGameMode>())
+	{
+		GM->TriggerNightWave();
+	}
 }

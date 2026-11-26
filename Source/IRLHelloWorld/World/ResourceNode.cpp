@@ -26,6 +26,7 @@ void AResourceNode::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AResourceNode, HitsRemaining);
+	DOREPLIFETIME(AResourceNode, TintColor);
 }
 
 void AResourceNode::Interact_Implementation(AActor* Interactor)
@@ -80,10 +81,16 @@ void AResourceNode::Respawn()
 
 void AResourceNode::Tint(const FLinearColor& Color)
 {
+	TintColor = Color;
+	OnRep_TintColor();
+}
+
+void AResourceNode::OnRep_TintColor()
+{
 	if (Mesh && Mesh->GetMaterial(0))
 	{
 		UMaterialInstanceDynamic* Mat = Mesh->CreateAndSetMaterialInstanceDynamic(0);
-		Mat->SetVectorParameterValue("Color", Color);
+		Mat->SetVectorParameterValue("Color", TintColor);
 	}
 }
 

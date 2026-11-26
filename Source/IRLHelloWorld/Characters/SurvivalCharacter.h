@@ -53,6 +53,7 @@ protected:
 	void LookUp(float Value);
 	void Interact();
 	void TryPlace();
+	void ForceNight();
 	void SelectFoundation() { SelectBuildItem(EItemId::Foundation); }
 	void SelectWall()       { SelectBuildItem(EItemId::Wall); }
 	void SelectDoor()       { SelectBuildItem(EItemId::Door); }
@@ -68,4 +69,7 @@ protected:
 
 	UFUNCTION(Server, Reliable)
 	void ServerPlaceBuildable(FVector Location, FRotator Rotation, EItemId ItemId);
+
+	UFUNCTION(Server, Reliable)
+	void ServerForceNight();
 };
