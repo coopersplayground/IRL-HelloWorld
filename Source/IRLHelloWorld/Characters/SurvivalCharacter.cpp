@@ -157,7 +157,7 @@ void ASurvivalCharacter::ServerPlaceBuildable_Implementation(FVector Location, F
 
 	if (ABuildablePiece* Piece = GetWorld()->SpawnActor<ABuildablePiece>(BuildableClass, Location, Rotation, Params))
 	{
-		Piece->SetOwningPlayer(PlayerState);
+		Piece->SetOwningPlayer(GetPlayerState());
 	}
 }
 

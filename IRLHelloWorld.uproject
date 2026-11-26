@@ -11,6 +11,6 @@
 		}
 	],
 	"TargetPlatforms": [
-		"Windows"
+		"Win64"
 	]
 }

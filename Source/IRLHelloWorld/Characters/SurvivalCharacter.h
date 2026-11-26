@@ -85,6 +85,7 @@ protected:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category="Survival")
 	float Health = 100.f;
 
+public:
 	UFUNCTION(BlueprintCallable, Category="Survival")
 	void ApplyDamage(float Amount);
 };
