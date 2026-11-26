@@ -10,6 +10,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "NavigationSystem.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
+#include "EngineUtils.h"
 #include "Components/BrushComponent.h"
 
 ASurvivalGameMode::ASurvivalGameMode()
@@ -55,7 +56,13 @@ void ASurvivalGameMode::SpawnWorldContent()
 	if (!World) return;
 
 	FActorSpawnParameters Params;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn; // exact placement on traced ground — Adjust pushes meshes up out of the terrain
+
+	// Remove the template map's own PlayerStarts so spawns land on the island pad
+	for (TActorIterator<APlayerStart> It(World); It; ++It)
+	{
+		It->Destroy();
+	}
 
 	// Terrain first — everything below traces down onto it for placement.
 	// Generate() is called directly because BeginPlay hasn't run yet (InitGame).
@@ -81,7 +88,7 @@ void ASurvivalGameMode::SpawnResourceNodes()
 	if (!ResourceNodeClass) return;
 
 	FActorSpawnParameters Params;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
 	auto SpawnRing = [&](int32 Count, EItemId Yield, ENodeVisual Visual)
 	{
