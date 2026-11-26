@@ -48,12 +48,14 @@ ASurvivalCharacter::ASurvivalCharacter()
 	Tool->SetRelativeScale3D(FVector(0.6f));
 	Tool->SetRelativeLocationAndRotation(ToolRestLoc, ToolRestRot);
 
-	// Third-person copy in the hand — other players see you holding it
+	// Third-person copy in the hand — other players see you holding it.
+	// Handle axis (mesh X) runs through the fist, head forward of the hand.
 	ToolTP = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ToolTP"));
 	ToolTP->SetupAttachment(GetMesh(), TEXT("hand_r"));
 	ToolTP->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ToolTP->SetOwnerNoSee(true);
-	ToolTP->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -35.f), FRotator(0.f, 0.f, -95.f));
+	ToolTPRestRot = FRotator(-90.f, 0.f, 90.f);
+	ToolTP->SetRelativeLocationAndRotation(FVector(-8.f, 3.f, 3.f), ToolTPRestRot);
 
 	BuildableClass = ABuildablePiece::StaticClass();
 }
@@ -146,6 +148,7 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
 		SwingTime = -1.f;
 		PendingInteractTarget = nullptr;
 		Tool->SetRelativeLocationAndRotation(ToolRestLoc, ToolRestRot);
+		ToolTP->SetRelativeRotation(ToolTPRestRot);
 		return;
 	}
 
@@ -157,6 +160,9 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
 
 	Tool->SetRelativeRotation(ToolRestRot + FRotator(Pitch, 0.f, 0.f));
 	Tool->SetRelativeLocation(ToolRestLoc + FVector(Push, 0.f, -Push * 0.4f));
+
+	// The in-hand copy swings around the wrist so other players see the chop too
+	ToolTP->SetRelativeRotation(FRotator(ToolTPRestRot.Pitch + Pitch, ToolTPRestRot.Yaw, ToolTPRestRot.Roll));
 
 	if (!bSwingStruck && T >= 0.5f)
 	{

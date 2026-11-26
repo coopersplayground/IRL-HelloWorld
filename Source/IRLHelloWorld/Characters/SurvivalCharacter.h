@@ -64,6 +64,7 @@ protected:
 	void StartSwing(AActor* Target);
 	FVector ToolRestLoc;
 	FRotator ToolRestRot;
+	FRotator ToolTPRestRot;
 
 	// Input handlers (bound via DefaultInput.ini legacy mappings)
 	void MoveForward(float Value);
