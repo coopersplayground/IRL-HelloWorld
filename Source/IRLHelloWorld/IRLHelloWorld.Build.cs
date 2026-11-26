@@ -14,7 +14,6 @@ public class IRLHelloWorld : ModuleRules
 			"CoreUObject",
 			"Engine",
 			"InputCore",
-			"EnhancedInput",
 			"NetCore",
 			"AIModule",
 			"NavigationSystem",

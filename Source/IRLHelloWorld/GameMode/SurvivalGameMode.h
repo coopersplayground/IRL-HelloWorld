@@ -4,7 +4,9 @@
 #include "GameFramework/GameModeBase.h"
 #include "SurvivalGameMode.generated.h"
 
-// Server-only rules: night cycle, spawn waves, win/lose conditions.
+class ANavMeshBoundsVolume;
+
+// Server-only rules: world population, night cycle, spawn waves.
 // Exists ONLY on the server — GameMode never replicates.
 UCLASS()
 class IRLHELLOWORLD_API ASurvivalGameMode : public AGameModeBase
@@ -15,7 +17,27 @@ public:
 	ASurvivalGameMode();
 
 protected:
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void BeginPlay() override;
+
+	// "Build while they play" — the world is populated by server code,
+	// not hand-placed actors. Same pattern scales to region growth later.
+	void SpawnWorldContent();
+
+	UPROPERTY(EditDefaultsOnly, Category="World")
+	TSubclassOf<AActor> ResourceNodeClass;
+
+	UPROPERTY(EditDefaultsOnly, Category="World")
+	TSubclassOf<APawn> TraderClass;
+
+	UPROPERTY(EditDefaultsOnly, Category="World")
+	int32 TreeCount = 40;
+
+	UPROPERTY(EditDefaultsOnly, Category="World")
+	int32 RockCount = 15;
+
+	UPROPERTY(EditDefaultsOnly, Category="World")
+	float WorldRadius = 6000.f;
 
 	// Simple day/night driven spawner for the PoC night wave.
 	UPROPERTY(EditDefaultsOnly, Category="Night")
@@ -30,4 +52,9 @@ protected:
 	FTimerHandle NightTimer;
 
 	void TriggerNightWave();
+
+private:
+	float FindGroundZ(const FVector& XY) const;
+	void SpawnResourceNodes();
+	void SpawnNavBounds();
 };

@@ -2,8 +2,6 @@
 #include "Camera/CameraComponent.h"
 #include "Components/InventoryComponent.h"
 #include "Components/CraftingComponent.h"
-#include "EnhancedInputComponent.h"
-#include "EnhancedInputSubsystems.h"
 #include "World/Interactable.h"
 #include "World/ResourceNode.h"
 #include "Building/BuildablePiece.h"
@@ -18,35 +16,37 @@ ASurvivalCharacter::ASurvivalCharacter()
 	FirstPersonCamera->SetRelativeLocation(FVector(-10.f, 0.f, 60.f));
 	FirstPersonCamera->bUsePawnControlRotation = true;
 
+	// No visible body needed in first person; capsule handles collision.
+
 	Inventory = CreateDefaultSubobject<UInventoryComponent>(TEXT("Inventory"));
 	Crafting = CreateDefaultSubobject<UCraftingComponent>(TEXT("Crafting"));
+
+	BuildableClass = ABuildablePiece::StaticClass();
 }
 
 void ASurvivalCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-
-	if (APlayerController* PC = Cast<APlayerController>(GetController()))
-	{
-		if (UEnhancedInputLocalPlayerSubsystem* Subsys =
-			ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
-		{
-			Subsys->AddMappingContext(DefaultMappingContext, 0);
-		}
-	}
 }
 
 void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
-	UEnhancedInputComponent* Input = CastChecked<UEnhancedInputComponent>(PlayerInputComponent);
-	Input->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ASurvivalCharacter::Move);
-	Input->BindAction(LookAction, ETriggerEvent::Triggered, this, &ASurvivalCharacter::Look);
-	Input->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
-	Input->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
-	Input->BindAction(InteractAction, ETriggerEvent::Started, this, &ASurvivalCharacter::Interact);
-	Input->BindAction(BuildAction, ETriggerEvent::Started, this, &ASurvivalCharacter::TryPlace);
+	PlayerInputComponent->BindAxis("MoveForward", this, &ASurvivalCharacter::MoveForward);
+	PlayerInputComponent->BindAxis("MoveRight", this, &ASurvivalCharacter::MoveRight);
+	PlayerInputComponent->BindAxis("Turn", this, &ASurvivalCharacter::Turn);
+	PlayerInputComponent->BindAxis("LookUp", this, &ASurvivalCharacter::LookUp);
+
+	PlayerInputComponent->BindAction("Jump", IE_Pressed, this, &ACharacter::Jump);
+	PlayerInputComponent->BindAction("Jump", IE_Released, this, &ACharacter::StopJumping);
+	PlayerInputComponent->BindAction("Interact", IE_Pressed, this, &ASurvivalCharacter::Interact);
+	PlayerInputComponent->BindAction("Place", IE_Pressed, this, &ASurvivalCharacter::TryPlace);
+
+	PlayerInputComponent->BindAction("SelectFoundation", IE_Pressed, this, &ASurvivalCharacter::SelectFoundation);
+	PlayerInputComponent->BindAction("SelectWall", IE_Pressed, this, &ASurvivalCharacter::SelectWall);
+	PlayerInputComponent->BindAction("SelectDoor", IE_Pressed, this, &ASurvivalCharacter::SelectDoor);
+	PlayerInputComponent->BindAction("SelectCampfire", IE_Pressed, this, &ASurvivalCharacter::SelectCampfire);
 }
 
 void ASurvivalCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -56,19 +56,10 @@ void ASurvivalCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
 	DOREPLIFETIME(ASurvivalCharacter, Health);
 }
 
-void ASurvivalCharacter::Move(const FInputActionValue& Value)
-{
-	const FVector2D Axis = Value.Get<FVector2D>();
-	AddMovementInput(GetActorForwardVector(), Axis.Y);
-	AddMovementInput(GetActorRightVector(), Axis.X);
-}
-
-void ASurvivalCharacter::Look(const FInputActionValue& Value)
-{
-	const FVector2D Axis = Value.Get<FVector2D>();
-	AddControllerYawInput(Axis.X);
-	AddControllerPitchInput(Axis.Y);
-}
+void ASurvivalCharacter::MoveForward(float Value) { AddMovementInput(GetActorForwardVector(), Value); }
+void ASurvivalCharacter::MoveRight(float Value)   { AddMovementInput(GetActorRightVector(), Value); }
+void ASurvivalCharacter::Turn(float Value)        { AddControllerYawInput(Value); }
+void ASurvivalCharacter::LookUp(float Value)      { AddControllerPitchInput(Value); }
 
 AActor* ASurvivalCharacter::GetInteractTarget(float& OutDistance) const
 {
@@ -108,39 +99,27 @@ void ASurvivalCharacter::ServerInteract_Implementation(AActor* Target)
 void ASurvivalCharacter::SelectBuildItem(EItemId ItemId)
 {
 	SelectedBuildItem = ItemId;
-	if (!HasAuthority())
-	{
-		// Locally predicted display only; server copy authoritative
-	}
 }
 
 void ASurvivalCharacter::TryPlace()
 {
 	if (SelectedBuildItem == EItemId::None || !BuildableClass) return;
 
-	float Dist;
-	AActor* Hit = GetInteractTarget(Dist);
+	FVector Start = FirstPersonCamera->GetComponentLocation();
+	FVector End = Start + FirstPersonCamera->GetForwardVector() * 400.f;
 
-	FVector PlaceLoc;
-	if (Hit)
+	FHitResult Trace;
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(this);
+
+	FVector PlaceLoc = GetActorLocation() + GetActorForwardVector() * 300.f;
+	if (GetWorld()->LineTraceSingleByChannel(Trace, Start, End, ECC_Visibility, Params))
 	{
-		FVector Start = FirstPersonCamera->GetComponentLocation();
-		FVector End = Start + FirstPersonCamera->GetForwardVector() * Dist;
-		FHitResult Trace;
-		FCollisionQueryParams Params;
-		Params.AddIgnoredActor(this);
-		if (GetWorld()->LineTraceSingleByChannel(Trace, Start, End, ECC_Visibility, Params))
-		{
-			PlaceLoc = Trace.ImpactPoint;
-		}
-	}
-	else
-	{
-		PlaceLoc = GetActorLocation() + GetActorForwardVector() * 300.f;
+		PlaceLoc = Trace.ImpactPoint;
 	}
 
 	PlaceLoc = ABuildablePiece::SnapToGrid(PlaceLoc);
-	ServerPlaceBuildable(PlaceLoc, GetActorRotation(), SelectedBuildItem);
+	ServerPlaceBuildable(PlaceLoc, FRotator::ZeroRotator, SelectedBuildItem);
 }
 
 void ASurvivalCharacter::ServerPlaceBuildable_Implementation(FVector Location, FRotator Rotation, EItemId ItemId)

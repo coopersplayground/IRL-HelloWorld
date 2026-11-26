@@ -24,12 +24,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Harvest")
 	void Harvest(AActor* Harvester, int32 ToolTier = 0);
 
+	UPROPERTY(EditAnywhere, Category="Harvest")
+	FItemStack YieldPerHit;
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	TObjectPtr<UStaticMeshComponent> Mesh;
-
-	UPROPERTY(EditDefaultsOnly, Category="Harvest")
-	FItemStack YieldPerHit;
 
 	UPROPERTY(EditDefaultsOnly, Category="Harvest")
 	float MaxHits = 5.f;

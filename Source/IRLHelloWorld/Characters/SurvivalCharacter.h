@@ -2,15 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
-#include "InputActionValue.h"
 #include "Items/ItemTypes.h"
 #include "SurvivalCharacter.generated.h"
 
 class UCameraComponent;
 class UInventoryComponent;
 class UCraftingComponent;
-class UInputMappingContext;
-class UInputAction;
 class ABuildablePiece;
 
 UCLASS()
@@ -37,30 +34,17 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	TObjectPtr<UCraftingComponent> Crafting;
 
-	// Input assets — wired in the Blueprint child
-	UPROPERTY(EditDefaultsOnly, Category="Input")
-	TObjectPtr<UInputMappingContext> DefaultMappingContext;
-
-	UPROPERTY(EditDefaultsOnly, Category="Input")
-	TObjectPtr<UInputAction> MoveAction;
-
-	UPROPERTY(EditDefaultsOnly, Category="Input")
-	TObjectPtr<UInputAction> LookAction;
-
-	UPROPERTY(EditDefaultsOnly, Category="Input")
-	TObjectPtr<UInputAction> JumpAction;
-
-	UPROPERTY(EditDefaultsOnly, Category="Input")
-	TObjectPtr<UInputAction> InteractAction;
-
-	UPROPERTY(EditDefaultsOnly, Category="Input")
-	TObjectPtr<UInputAction> BuildAction;
-
-	// Input handlers
-	void Move(const FInputActionValue& Value);
-	void Look(const FInputActionValue& Value);
+	// Input handlers (bound via DefaultInput.ini legacy mappings)
+	void MoveForward(float Value);
+	void MoveRight(float Value);
+	void Turn(float Value);
+	void LookUp(float Value);
 	void Interact();
 	void TryPlace();
+	void SelectFoundation() { SelectBuildItem(EItemId::Foundation); }
+	void SelectWall()       { SelectBuildItem(EItemId::Wall); }
+	void SelectDoor()       { SelectBuildItem(EItemId::Door); }
+	void SelectCampfire()   { SelectBuildItem(EItemId::Campfire); }
 
 	// Aim-at interaction. Server RPC executes on hit actor.
 	AActor* GetInteractTarget(float& OutDistance) const;

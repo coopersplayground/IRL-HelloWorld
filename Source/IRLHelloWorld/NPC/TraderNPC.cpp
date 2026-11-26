@@ -1,13 +1,22 @@
 #include "NPC/TraderNPC.h"
 #include "Components/InventoryComponent.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Engine/StaticMesh.h"
 
 ATraderNPC::ATraderNPC()
 {
 	PrimaryActorTick.bCanEverTick = false;
 	bReplicates = true;
 
-	Mesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Mesh"));
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	RootComponent = Mesh;
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (Cube.Succeeded())
+	{
+		Mesh->SetStaticMesh(Cube.Object);
+	}
+	Mesh->SetWorldScale3D(FVector(0.6f, 0.6f, 1.7f));
 }
 
 void ATraderNPC::Interact_Implementation(AActor* Interactor)

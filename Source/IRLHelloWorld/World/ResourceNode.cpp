@@ -1,5 +1,7 @@
 #include "World/ResourceNode.h"
 #include "Components/InventoryComponent.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Engine/StaticMesh.h"
 #include "Net/UnrealNetwork.h"
 
 AResourceNode::AResourceNode()
@@ -9,6 +11,12 @@ AResourceNode::AResourceNode()
 
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	RootComponent = Mesh;
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (Cube.Succeeded())
+	{
+		Mesh->SetStaticMesh(Cube.Object);
+	}
 
 	HitsRemaining = MaxHits;
 }
