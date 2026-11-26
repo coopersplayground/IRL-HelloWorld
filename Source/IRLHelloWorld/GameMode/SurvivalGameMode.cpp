@@ -80,7 +80,7 @@ void ASurvivalGameMode::SpawnResourceNodes()
 		for (int32 i = 0; i < Count; ++i)
 		{
 			const float Angle = FMath::FRandRange(0.f, 2.f * PI);
-			const float Radius = FMath::FRandRange(1500.f, WorldRadius);
+			const float Radius = FMath::FRandRange(WorldRadiusMin, WorldRadius);
 			const FVector XY(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, 0.f);
 			const FVector Loc(XY.X, XY.Y, FindGroundZ(XY));
 

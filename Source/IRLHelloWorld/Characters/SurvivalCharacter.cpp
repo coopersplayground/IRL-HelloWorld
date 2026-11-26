@@ -9,7 +9,7 @@
 
 ASurvivalCharacter::ASurvivalCharacter()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
 
 	FirstPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FirstPersonCamera"));
 	FirstPersonCamera->SetupAttachment(GetMesh());
@@ -54,6 +54,31 @@ void ASurvivalCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ASurvivalCharacter, SelectedBuildItem);
 	DOREPLIFETIME(ASurvivalCharacter, Health);
+}
+
+void ASurvivalCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (IsLocallyControlled()) DrawHUDText();
+}
+
+void ASurvivalCharacter::DrawHUDText() const
+{
+	if (!GEngine) return;
+
+	FString Inv = FString::Printf(TEXT("HP %.0f | Wood %d | Stone %d | Fiber %d"),
+		Health,
+		Inventory ? Inventory->CountItem(EItemId::Wood) : 0,
+		Inventory ? Inventory->CountItem(EItemId::Stone) : 0,
+		Inventory ? Inventory->CountItem(EItemId::Fiber) : 0);
+
+	if (SelectedBuildItem != EItemId::None)
+	{
+		Inv += FString::Printf(TEXT(" | Place: %s"), *UEnum::GetValueAsString(SelectedBuildItem));
+	}
+	if (Health <= 0.f) Inv += TEXT(" | DEAD");
+
+	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Green, Inv);
 }
 
 void ASurvivalCharacter::MoveForward(float Value) { AddMovementInput(GetActorForwardVector(), Value); }
@@ -122,14 +147,27 @@ void ASurvivalCharacter::TryPlace()
 	ServerPlaceBuildable(PlaceLoc, FRotator::ZeroRotator, SelectedBuildItem);
 }
 
+static FItemStack MakeCost(EItemId Id, int32 Count)
+{
+	FItemStack S; S.ItemId = Id; S.Count = Count; return S;
+}
+
 void ASurvivalCharacter::ServerPlaceBuildable_Implementation(FVector Location, FRotator Rotation, EItemId ItemId)
 {
 	if (!BuildableClass || !Inventory) return;
 
-	FItemStack Cost;
-	Cost.ItemId = ItemId;
-	Cost.Count = 1;
-	if (!Inventory->RemoveItems({Cost})) return;
+	// Placement costs raw materials directly — PoC loop closes without
+	// needing a separate crafting step.
+	TArray<FItemStack> Cost;
+	switch (ItemId)
+	{
+	case EItemId::Foundation: Cost = {MakeCost(EItemId::Wood, 4)}; break;
+	case EItemId::Wall:       Cost = {MakeCost(EItemId::Wood, 3)}; break;
+	case EItemId::Door:       Cost = {MakeCost(EItemId::Wood, 2)}; break;
+	case EItemId::Campfire:   Cost = {MakeCost(EItemId::Wood, 3), MakeCost(EItemId::Stone, 2)}; break;
+	default: return;
+	}
+	if (!Inventory->RemoveItems(Cost)) return;
 
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;

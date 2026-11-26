@@ -31,13 +31,16 @@ protected:
 	TSubclassOf<APawn> TraderClass;
 
 	UPROPERTY(EditDefaultsOnly, Category="World")
-	int32 TreeCount = 40;
+	int32 TreeCount = 60;
 
 	UPROPERTY(EditDefaultsOnly, Category="World")
-	int32 RockCount = 15;
+	int32 RockCount = 25;
 
 	UPROPERTY(EditDefaultsOnly, Category="World")
-	float WorldRadius = 6000.f;
+	float WorldRadius = 2500.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="World")
+	float WorldRadiusMin = 400.f;
 
 	// Simple day/night driven spawner for the PoC night wave.
 	UPROPERTY(EditDefaultsOnly, Category="Night")
