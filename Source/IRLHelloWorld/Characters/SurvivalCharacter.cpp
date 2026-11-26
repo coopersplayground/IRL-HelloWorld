@@ -150,10 +150,10 @@ void ASurvivalCharacter::Tick(float DeltaSeconds)
 	}
 
 	float Pitch;
-	if (T < 0.30f)       Pitch = -45.f * (T / 0.30f);                          // windup
-	else if (T < 0.55f)  Pitch = -45.f + 115.f * ((T - 0.30f) / 0.25f);        // strike
-	else                 Pitch = 70.f * (1.f - (T - 0.55f) / 0.45f);           // recover
-	const float Push = (T >= 0.30f && T < 0.7f) ? FMath::Sin((T - 0.30f) / 0.4f * PI) * 14.f : 0.f;
+	if (T < 0.30f)       Pitch = 60.f * (T / 0.30f);                           // windup
+	else if (T < 0.55f)  Pitch = 60.f - 160.f * ((T - 0.30f) / 0.25f);         // strike
+	else                 Pitch = -100.f * (1.f - (T - 0.55f) / 0.45f);         // recover
+	const float Push = (T >= 0.30f && T < 0.7f) ? FMath::Sin((T - 0.30f) / 0.4f * PI) * 20.f : 0.f;
 
 	Tool->SetRelativeRotation(ToolRestRot + FRotator(Pitch, 0.f, 0.f));
 	Tool->SetRelativeLocation(ToolRestLoc + FVector(Push, 0.f, -Push * 0.4f));
