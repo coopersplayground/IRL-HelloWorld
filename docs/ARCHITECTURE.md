@@ -45,7 +45,8 @@ complete playable game on its own.
 
 ## PoC core loop (M0)
 
-1. Spawn on island with nothing
+1. Spawn on island **empty-handed** — punch trees bare (Rust-style;
+   `ToolTier=0` harvesting built in, tools amplify later)
 2. Harvest resource nodes (tree → wood, rock → stone)
 3. Craft simple pieces: campfire, foundation, wall, door
 4. Snap-place them on the build grid
