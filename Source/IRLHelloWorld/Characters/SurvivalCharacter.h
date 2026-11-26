@@ -20,6 +20,7 @@ public:
 
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void Tick(float DeltaSeconds) override;
 
 	// Components (public for HUD read access)
 	UPROPERTY(VisibleAnywhere)
@@ -45,6 +46,24 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+
+	// First-person pickaxe on the camera — only the owner sees this copy.
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> Tool;
+
+	// Same tool in the mannequin's hand — hidden from the owner, visible to
+	// other players (third person).
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> ToolTP;
+
+	// Procedural swing: windup → strike → recover. The harvest lands when
+	// the swing crosses the impact point, not on the key press.
+	float SwingTime = -1.f;
+	bool bSwingStruck = false;
+	TWeakObjectPtr<AActor> PendingInteractTarget;
+	void StartSwing(AActor* Target);
+	FVector ToolRestLoc;
+	FRotator ToolRestRot;
 
 	// Input handlers (bound via DefaultInput.ini legacy mappings)
 	void MoveForward(float Value);

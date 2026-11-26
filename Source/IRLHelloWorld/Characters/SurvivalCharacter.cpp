@@ -16,7 +16,7 @@
 
 ASurvivalCharacter::ASurvivalCharacter()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true; // procedural tool swing
 
 	FirstPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FirstPersonCamera"));
 	FirstPersonCamera->SetupAttachment(GetCapsuleComponent());
@@ -37,12 +37,45 @@ ASurvivalCharacter::ASurvivalCharacter()
 	Inventory = CreateDefaultSubobject<UInventoryComponent>(TEXT("Inventory"));
 	Crafting = CreateDefaultSubobject<UCraftingComponent>(TEXT("Crafting"));
 
+	// First-person pickaxe — lower-right of the view like a held tool.
+	// Mesh assigned in BeginPlay (third-party asset; see LoadOptionalAssets note).
+	Tool = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Tool"));
+	Tool->SetupAttachment(FirstPersonCamera);
+	Tool->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Tool->SetOnlyOwnerSee(true);
+	ToolRestLoc = FVector(45.f, 36.f, -40.f);
+	ToolRestRot = FRotator(25.f, -62.f, -100.f);
+	Tool->SetRelativeScale3D(FVector(0.6f));
+	Tool->SetRelativeLocationAndRotation(ToolRestLoc, ToolRestRot);
+
+	// Third-person copy in the hand — other players see you holding it
+	ToolTP = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ToolTP"));
+	ToolTP->SetupAttachment(GetMesh(), TEXT("hand_r"));
+	ToolTP->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ToolTP->SetOwnerNoSee(true);
+	ToolTP->SetRelativeLocationAndRotation(FVector(0.f, 0.f, -35.f), FRotator(0.f, 0.f, -95.f));
+
 	BuildableClass = ABuildablePiece::StaticClass();
 }
 
 void ASurvivalCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// Scanned pickaxe (Megascans) — loaded at play time like the other
+	// third-party assets; plugin modules aren't up during CDO construction.
+	if (UStaticMesh* Axe = LoadObject<UStaticMesh>(nullptr,
+		TEXT("/Game/Fab/Megascans/3D/Pick_Axe_wlkkdfz/Medium/wlkkdfz_tier_2/StaticMeshes/wlkkdfz_tier_2.wlkkdfz_tier_2"),
+		nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		Tool->SetStaticMesh(Axe);
+		ToolTP->SetStaticMesh(Axe);
+	}
+	else
+	{
+		Tool->SetHiddenInGame(true);
+		ToolTP->SetHiddenInGame(true);
+	}
 }
 
 void ASurvivalCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -97,10 +130,57 @@ AActor* ASurvivalCharacter::GetInteractTarget(float& OutDistance) const
 	return nullptr;
 }
 
+// Procedural pickaxe swing — raise, chop down past rest, ease back.
+// Total 0.55s; the strike lands at T=0.5 (ServerInteract fires there).
+void ASurvivalCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (SwingTime < 0.f) return;
+
+	SwingTime += DeltaSeconds;
+	constexpr float Duration = 0.55f;
+	const float T = SwingTime / Duration;
+	if (T >= 1.f)
+	{
+		SwingTime = -1.f;
+		PendingInteractTarget = nullptr;
+		Tool->SetRelativeLocationAndRotation(ToolRestLoc, ToolRestRot);
+		return;
+	}
+
+	float Pitch;
+	if (T < 0.30f)       Pitch = -45.f * (T / 0.30f);                          // windup
+	else if (T < 0.55f)  Pitch = -45.f + 115.f * ((T - 0.30f) / 0.25f);        // strike
+	else                 Pitch = 70.f * (1.f - (T - 0.55f) / 0.45f);           // recover
+	const float Push = (T >= 0.30f && T < 0.7f) ? FMath::Sin((T - 0.30f) / 0.4f * PI) * 14.f : 0.f;
+
+	Tool->SetRelativeRotation(ToolRestRot + FRotator(Pitch, 0.f, 0.f));
+	Tool->SetRelativeLocation(ToolRestLoc + FVector(Push, 0.f, -Push * 0.4f));
+
+	if (!bSwingStruck && T >= 0.5f)
+	{
+		bSwingStruck = true;
+		ServerInteract(PendingInteractTarget.Get());
+	}
+}
+
+void ASurvivalCharacter::StartSwing(AActor* Target)
+{
+	if (SwingTime >= 0.f) return; // already mid-swing
+	SwingTime = 0.f;
+	bSwingStruck = false;
+	PendingInteractTarget = Target;
+}
+
 void ASurvivalCharacter::Interact()
 {
 	float Dist;
-	ServerInteract(GetInteractTarget(Dist));
+	AActor* Target = GetInteractTarget(Dist);
+	if (Target && Target->Implements<UInteractable>())
+	{
+		StartSwing(Target);
+	}
 }
 
 void ASurvivalCharacter::ServerInteract_Implementation(AActor* Target)
