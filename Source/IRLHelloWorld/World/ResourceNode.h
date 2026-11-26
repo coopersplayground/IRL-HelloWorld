@@ -43,6 +43,9 @@ public:
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	TObjectPtr<USceneComponent> SceneRoot;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	TObjectPtr<UStaticMeshComponent> Mesh;   // trunk / rock / bush body
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)

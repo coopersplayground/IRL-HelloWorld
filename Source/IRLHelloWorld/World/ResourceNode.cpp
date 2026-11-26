@@ -2,6 +2,7 @@
 #include "Components/InventoryComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Engine/StaticMesh.h"
+#include "Components/SceneComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 
@@ -10,11 +11,14 @@ AResourceNode::AResourceNode()
 	PrimaryActorTick.bCanEverTick = false;
 	bReplicates = true;
 
+	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
+	RootComponent = SceneRoot;
+
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
-	RootComponent = Mesh;
+	Mesh->SetupAttachment(SceneRoot);
 
 	Canopy = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Canopy"));
-	Canopy->SetupAttachment(Mesh);
+	Canopy->SetupAttachment(SceneRoot);
 	// Leaves don't block shots or movement — walk under trees
 	Canopy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 

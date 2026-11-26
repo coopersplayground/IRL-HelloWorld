@@ -1,5 +1,6 @@
 #include "Building/BuildablePiece.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SceneComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -10,11 +11,14 @@ ABuildablePiece::ABuildablePiece()
 	PrimaryActorTick.bCanEverTick = false;
 	bReplicates = true;
 
+	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
+	RootComponent = SceneRoot;
+
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
-	RootComponent = Mesh;
+	Mesh->SetupAttachment(SceneRoot);
 
 	FireLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FireLight"));
-	FireLight->SetupAttachment(Mesh);
+	FireLight->SetupAttachment(SceneRoot);
 	FireLight->SetRelativeLocation(FVector(0.f, 0.f, 80.f));
 	FireLight->SetLightColor(FLinearColor(1.f, 0.55f, 0.1f));
 	FireLight->Intensity = 0.f;

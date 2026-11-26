@@ -66,7 +66,7 @@ void ASurvivalGameMode::SpawnWorldContent()
 
 	// Trader near spawn — a squat yellowish cube is the PoC shopkeeper
 	const FVector TraderXY(600.f, 0.f, 0.f);
-	const FVector TraderLoc(TraderXY.X, TraderXY.Y, FindGroundZ(TraderXY) + 50.f);
+	const FVector TraderLoc(TraderXY.X, TraderXY.Y, FindGroundZ(TraderXY) + 90.f);
 	World->SpawnActor<APawn>(TraderClass, TraderLoc, FRotator::ZeroRotator, Params);
 }
 
