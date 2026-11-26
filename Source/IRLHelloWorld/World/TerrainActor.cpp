@@ -25,19 +25,19 @@ void ATerrainActor::BeginPlay()
 	Generate();
 }
 
-float ATerrainActor::HeightAt(int32 X, int32 Y) const
+float ATerrainActor::HeightAtWorld(float WX, float WY) const
 {
-	const float CX = Cells * 0.5f;
-	const float CY = Cells * 0.5f;
-	const float U = (X - CX) / CX;   // -1..1
-	const float V = (Y - CY) / CY;
+	const float Half = Cells * CellSize * 0.5f;
+	const float U = WX / Half;   // -1..1
+	const float V = WY / Half;
 
-	// Octaved Perlin → rolling hills
+	// Octaved Perlin sampled in world space → rolling hills
+	const FVector2D P(WX * NoiseScale + 37.3f, WY * NoiseScale + 91.7f);
 	float H =
-		FMath::PerlinNoise2D(FVector2D(X * NoiseScale * 1.f,  Y * NoiseScale * 1.f)) * 1.0f +
-		FMath::PerlinNoise2D(FVector2D(X * NoiseScale * 3.f,  Y * NoiseScale * 3.f)) * 0.4f +
-		FMath::PerlinNoise2D(FVector2D(X * NoiseScale * 9.f,  Y * NoiseScale * 9.f)) * 0.15f;
-	H = (H + 1.f) * 0.5f; // → 0..1
+		FMath::PerlinNoise2D(P) * 1.0f +
+		FMath::PerlinNoise2D(P * 3.f) * 0.4f +
+		FMath::PerlinNoise2D(P * 9.f) * 0.15f;
+	H = FMath::Clamp((H + 1.f) * 0.5f, 0.f, 1.f);
 
 	// Radial falloff → island sinking to the grid floor at the edges
 	const float R = FMath::Sqrt(U * U + V * V);
@@ -70,7 +70,9 @@ void ATerrainActor::Generate()
 		for (int32 X = 0; X <= Cells; ++X)
 		{
 			const int32 I = Y * VertsPerSide + X;
-			Vertices[I] = FVector(X * CellSize - Half, Y * CellSize - Half, HeightAt(X, Y));
+			const float WX = X * CellSize - Half;
+			const float WY = Y * CellSize - Half;
+			Vertices[I] = FVector(WX, WY, HeightAtWorld(WX, WY));
 			UVs[I] = FVector2D(X, Y) * 0.05f;
 		}
 	}
@@ -85,8 +87,8 @@ void ATerrainActor::Generate()
 			const int32 I01 = I00 + VertsPerSide;
 			const int32 I11 = I01 + 1;
 
-			Triangles.Append({I00, I10, I11});
-			Triangles.Append({I00, I11, I01});
+			Triangles.Append({I00, I11, I10});
+			Triangles.Append({I00, I01, I11});
 
 			const FVector N1 = FVector::CrossProduct(Vertices[I10] - Vertices[I00], Vertices[I11] - Vertices[I00]).GetSafeNormal();
 			const FVector N2 = FVector::CrossProduct(Vertices[I11] - Vertices[I00], Vertices[I01] - Vertices[I00]).GetSafeNormal();

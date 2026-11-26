@@ -21,6 +21,9 @@ public:
 
 	void Generate();
 
+	// Analytic ground height at a world XY — the same function the mesh is built from.
+	float HeightAtWorld(float WX, float WY) const;
+
 protected:
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UProceduralMeshComponent> ProcMesh;
@@ -36,11 +39,8 @@ protected:
 	float CellSize = 120.f;   // 160*120 = 19,200uu = 192m island
 
 	UPROPERTY(EditDefaultsOnly)
-	float MaxHeight = 1400.f; // 14m rolling hills
+	float MaxHeight = 900.f;  // 9m rolling hills
 
 	UPROPERTY(EditDefaultsOnly)
-	float NoiseScale = 0.0009f;
-
-private:
-	float HeightAt(int32 X, int32 Y) const;
+	float NoiseScale = 0.00035f; // per world unit: ~28m hill wavelength
 };

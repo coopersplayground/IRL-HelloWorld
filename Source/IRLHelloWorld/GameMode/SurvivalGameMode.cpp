@@ -32,6 +32,19 @@ void ASurvivalGameMode::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// Debug: launch with -IRLShot to auto-capture a screenshot a few seconds in
+	if (FParse::Param(FCommandLine::Get(), TEXT("IRLShot")))
+	{
+		FTimerHandle ShotTimer;
+		GetWorldTimerManager().SetTimer(ShotTimer, [this]()
+		{
+			if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+			{
+				PC->ConsoleCommand(TEXT("HighResShot 1280x720"));
+			}
+		}, 12.f, false);
+	}
+
 	if (NightCreatureClass && DayLengthSeconds > 0.f)
 	{
 		GetWorldTimerManager().SetTimer(NightTimer, this, &ASurvivalGameMode::TriggerNightWave, DayLengthSeconds, false);
