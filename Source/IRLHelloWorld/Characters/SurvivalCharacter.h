@@ -20,13 +20,8 @@ public:
 
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
-	virtual void Tick(float DeltaSeconds) override;
 
-protected:
-	virtual void BeginPlay() override;
-	void DrawHUDText() const;
-
-	// Components
+	// Components (public for HUD read access)
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
 
@@ -35,6 +30,21 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	TObjectPtr<UCraftingComponent> Crafting;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Build")
+	EItemId SelectedBuildItem = EItemId::None;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category="Survival")
+	float Health = 100.f;
+
+	UFUNCTION(BlueprintCallable, Category="Survival")
+	void ApplyDamage(float Amount);
+
+	UFUNCTION(BlueprintCallable, Category="Build")
+	void SelectBuildItem(EItemId ItemId);
+
+protected:
+	virtual void BeginPlay() override;
 
 	// Input handlers (bound via DefaultInput.ini legacy mappings)
 	void MoveForward(float Value);
@@ -48,30 +58,14 @@ protected:
 	void SelectDoor()       { SelectBuildItem(EItemId::Door); }
 	void SelectCampfire()   { SelectBuildItem(EItemId::Campfire); }
 
-	// Aim-at interaction. Server RPC executes on hit actor.
 	AActor* GetInteractTarget(float& OutDistance) const;
 
 	UFUNCTION(Server, Reliable)
 	void ServerInteract(AActor* Target);
 
-	// Build mode: held buildable item id → ghost → confirm place.
 	UPROPERTY(EditDefaultsOnly, Category="Build")
 	TSubclassOf<ABuildablePiece> BuildableClass;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category="Build")
-	EItemId SelectedBuildItem = EItemId::None;
-
-	UFUNCTION(BlueprintCallable, Category="Build")
-	void SelectBuildItem(EItemId ItemId);
-
 	UFUNCTION(Server, Reliable)
 	void ServerPlaceBuildable(FVector Location, FRotator Rotation, EItemId ItemId);
-
-	// Health (minimal — night wave)
-	UPROPERTY(Replicated, BlueprintReadOnly, Category="Survival")
-	float Health = 100.f;
-
-public:
-	UFUNCTION(BlueprintCallable, Category="Survival")
-	void ApplyDamage(float Amount);
 };

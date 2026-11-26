@@ -16,18 +16,36 @@ ATraderNPC::ATraderNPC()
 	{
 		Mesh->SetStaticMesh(Cube.Object);
 	}
-	Mesh->SetWorldScale3D(FVector(0.6f, 0.6f, 1.7f));
+	Mesh->SetRelativeScale3D(FVector(0.6f, 0.6f, 1.7f));
+
+	// The PoC's entire economy: 10 wood buys a stone axe.
+	FItemStack Give; Give.ItemId = EItemId::Wood; Give.Count = 10;
+	FItemStack Get; Get.ItemId = EItemId::StoneAxe; Get.Count = 1;
+	FTradeOffer Offer;
+	Offer.Give = {Give};
+	Offer.Receive = {Get};
+	Offer.Label = NSLOCTEXT("Trade", "Axe", "10 Wood -> Stone Axe");
+	Offers = {Offer};
 }
 
 void ATraderNPC::Interact_Implementation(AActor* Interactor)
 {
-	// Client opens the trade UI (bound via Blueprint/UI event).
-	// All offers are visible data; execution goes through TryExecuteTrade.
+	// PoC trade: E executes offer 0 (the axe). Real UI comes with M1.
+	if (TryExecuteTrade(Interactor, 0))
+	{
+		if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Yellow, TEXT("TRADED: 10 Wood -> Stone Axe"));
+	}
+	else
+	{
+		if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 3.f, FColor::Orange, TEXT("Need 10 wood to trade"));
+	}
 }
 
 FText ATraderNPC::GetInteractPrompt_Implementation() const
 {
-	return NSLOCTEXT("Interact", "Trade", "Trade");
+	return Offers.IsEmpty()
+		? NSLOCTEXT("Interact", "Trade", "Trade")
+		: Offers[0].Label;
 }
 
 bool ATraderNPC::TryExecuteTrade(AActor* Interactor, int32 OfferIndex)

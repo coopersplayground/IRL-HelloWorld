@@ -9,7 +9,7 @@
 
 ASurvivalCharacter::ASurvivalCharacter()
 {
-	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bCanEverTick = false;
 
 	FirstPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FirstPersonCamera"));
 	FirstPersonCamera->SetupAttachment(GetMesh());
@@ -54,31 +54,6 @@ void ASurvivalCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ASurvivalCharacter, SelectedBuildItem);
 	DOREPLIFETIME(ASurvivalCharacter, Health);
-}
-
-void ASurvivalCharacter::Tick(float DeltaSeconds)
-{
-	Super::Tick(DeltaSeconds);
-	if (IsLocallyControlled()) DrawHUDText();
-}
-
-void ASurvivalCharacter::DrawHUDText() const
-{
-	if (!GEngine) return;
-
-	FString Inv = FString::Printf(TEXT("HP %.0f | Wood %d | Stone %d | Fiber %d"),
-		Health,
-		Inventory ? Inventory->CountItem(EItemId::Wood) : 0,
-		Inventory ? Inventory->CountItem(EItemId::Stone) : 0,
-		Inventory ? Inventory->CountItem(EItemId::Fiber) : 0);
-
-	if (SelectedBuildItem != EItemId::None)
-	{
-		Inv += FString::Printf(TEXT(" | Place: %s"), *UEnum::GetValueAsString(SelectedBuildItem));
-	}
-	if (Health <= 0.f) Inv += TEXT(" | DEAD");
-
-	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Green, Inv);
 }
 
 void ASurvivalCharacter::MoveForward(float Value) { AddMovementInput(GetActorForwardVector(), Value); }
@@ -128,7 +103,12 @@ void ASurvivalCharacter::SelectBuildItem(EItemId ItemId)
 
 void ASurvivalCharacter::TryPlace()
 {
-	if (SelectedBuildItem == EItemId::None || !BuildableClass) return;
+	if (SelectedBuildItem == EItemId::None)
+	{
+		if (GEngine) GEngine->AddOnScreenDebugMessage(-1, 2.f, FColor::Orange, TEXT("Select a piece first (1-4)"));
+		return;
+	}
+	if (!BuildableClass) return;
 
 	FVector Start = FirstPersonCamera->GetComponentLocation();
 	FVector End = Start + FirstPersonCamera->GetForwardVector() * 400.f;

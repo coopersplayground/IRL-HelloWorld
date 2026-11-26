@@ -1,4 +1,5 @@
 #include "GameMode/SurvivalGameMode.h"
+#include "UI/SurvivalHUD.h"
 #include "Characters/SurvivalCharacter.h"
 #include "World/ResourceNode.h"
 #include "NPC/TraderNPC.h"
@@ -13,6 +14,7 @@
 ASurvivalGameMode::ASurvivalGameMode()
 {
 	DefaultPawnClass = ASurvivalCharacter::StaticClass();
+	HUDClass = ASurvivalHUD::StaticClass();
 	ResourceNodeClass = AResourceNode::StaticClass();
 	TraderClass = ATraderNPC::StaticClass();
 	NightCreatureClass = ANightCreature::StaticClass();
