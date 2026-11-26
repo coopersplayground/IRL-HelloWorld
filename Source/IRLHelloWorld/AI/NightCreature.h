@@ -4,6 +4,8 @@
 #include "GameFramework/Character.h"
 #include "NightCreature.generated.h"
 
+class UStaticMeshComponent;
+
 UCLASS()
 class IRLHELLOWORLD_API ANightCreature : public ACharacter
 {
@@ -11,6 +13,9 @@ class IRLHELLOWORLD_API ANightCreature : public ACharacter
 
 public:
 	ANightCreature();
+
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> Body;
 
 	UPROPERTY(EditDefaultsOnly, Category="Combat")
 	float TouchDamage = 10.f;

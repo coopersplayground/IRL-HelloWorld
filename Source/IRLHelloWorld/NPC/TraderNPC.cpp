@@ -2,6 +2,7 @@
 #include "Components/InventoryComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 ATraderNPC::ATraderNPC()
 {
@@ -17,6 +18,14 @@ ATraderNPC::ATraderNPC()
 		Mesh->SetStaticMesh(Cube.Object);
 	}
 	Mesh->SetRelativeScale3D(FVector(0.6f, 0.6f, 1.7f));
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BaseMat(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	if (BaseMat.Succeeded())
+	{
+		UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(BaseMat.Object, this);
+		Mat->SetVectorParameterValue("Color", FLinearColor(0.95f, 0.8f, 0.1f));
+		Mesh->SetMaterial(0, Mat);
+	}
 
 	// The PoC's entire economy: 10 wood buys a stone axe.
 	FItemStack Give; Give.ItemId = EItemId::Wood; Give.Count = 10;

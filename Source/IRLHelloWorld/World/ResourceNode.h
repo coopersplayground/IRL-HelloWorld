@@ -27,6 +27,9 @@ public:
 	UPROPERTY(EditAnywhere, Category="Harvest")
 	FItemStack YieldPerHit;
 
+	// Tint the cube — green trees, gray rocks, etc.
+	void Tint(const FLinearColor& Color);
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	TObjectPtr<UStaticMeshComponent> Mesh;

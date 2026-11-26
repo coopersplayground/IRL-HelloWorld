@@ -2,6 +2,7 @@
 #include "Components/InventoryComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 
 AResourceNode::AResourceNode()
@@ -75,6 +76,15 @@ void AResourceNode::Respawn()
 	HitsRemaining = MaxHits;
 	SetActorHiddenInGame(false);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+}
+
+void AResourceNode::Tint(const FLinearColor& Color)
+{
+	if (Mesh && Mesh->GetMaterial(0))
+	{
+		UMaterialInstanceDynamic* Mat = Mesh->CreateAndSetMaterialInstanceDynamic(0);
+		Mat->SetVectorParameterValue("Color", Color);
+	}
 }
 
 void AResourceNode::OnRep_HitsRemaining()

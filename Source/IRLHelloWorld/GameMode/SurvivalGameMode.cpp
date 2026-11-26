@@ -77,7 +77,7 @@ void ASurvivalGameMode::SpawnResourceNodes()
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 
-	auto SpawnRing = [&](int32 Count, EItemId Yield, const FVector& Scale)
+	auto SpawnRing = [&](int32 Count, EItemId Yield, const FVector& Scale, const FLinearColor& Color)
 	{
 		for (int32 i = 0; i < Count; ++i)
 		{
@@ -91,13 +91,13 @@ void ASurvivalGameMode::SpawnResourceNodes()
 				Node->YieldPerHit.ItemId = Yield;
 				Node->YieldPerHit.Count = 1;
 				Node->SetActorScale3D(Scale);
-				// Trees taller than rocks reads clearly even as cubes
+				Node->Tint(Color);
 			}
 		}
 	};
 
-	SpawnRing(TreeCount, EItemId::Wood, FVector(0.8f, 0.8f, 4.f));
-	SpawnRing(RockCount, EItemId::Stone, FVector(2.f, 2.f, 1.2f));
+	SpawnRing(TreeCount, EItemId::Wood, FVector(0.8f, 0.8f, 4.f), FLinearColor(0.15f, 0.55f, 0.15f));
+	SpawnRing(RockCount, EItemId::Stone, FVector(2.f, 2.f, 1.2f), FLinearColor(0.35f, 0.35f, 0.4f));
 }
 
 void ASurvivalGameMode::SpawnNavBounds()
