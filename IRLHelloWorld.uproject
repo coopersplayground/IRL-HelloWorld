@@ -10,6 +10,12 @@
 			"LoadingPhase": "Default"
 		}
 	],
+	"Plugins": [
+		{
+			"Name": "ProceduralVegetationEditor",
+			"Enabled": true
+		}
+	],
 	"TargetPlatforms": [
 		"Win64"
 	]

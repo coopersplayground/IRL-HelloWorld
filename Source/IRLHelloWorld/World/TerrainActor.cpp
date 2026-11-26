@@ -5,6 +5,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Components/PostProcessComponent.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
 
 ATerrainActor::ATerrainActor()
 {
@@ -19,6 +20,17 @@ ATerrainActor::ATerrainActor()
 	if (BaseMat.Succeeded())
 	{
 		BaseMaterial = BaseMat.Object;
+	}
+
+	// Ground cover layers; meshes are assigned in Generate() (see LoadOptionalAssets note in ResourceNode)
+	for (int32 L = 0; L < 4; ++L)
+	{
+		UHierarchicalInstancedStaticMeshComponent* Layer = CreateDefaultSubobject<UHierarchicalInstancedStaticMeshComponent>(*FString::Printf(TEXT("Grass%d"), L));
+		Layer->SetupAttachment(ProcMesh);
+		Layer->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Layer->SetCastShadow(false);
+		Layer->SetCullDistances(2200, 3600);
+		GrassLayers.Add(Layer);
 	}
 
 	PostFX = CreateDefaultSubobject<UPostProcessComponent>(TEXT("PostFX"));
@@ -127,7 +139,7 @@ void ATerrainActor::Generate()
 		const FVector& V = Vertices[I];
 		const float Patch = FMath::PerlinNoise2D(FVector2D(V.X, V.Y) * 0.0011f + FVector2D(11.1f, 5.7f)) * 0.5f + 0.5f;
 		FLinearColor C = FMath::Lerp(Grass, DryGrass, FMath::SmoothStep(0.35f, 0.75f, Patch));
-		C = FMath::Lerp(Rock, C, FMath::SmoothStep(0.80f, 0.92f, (float)Normals[I].Z));
+		C = FMath::Lerp(Rock, C, FMath::SmoothStep(0.68f, 0.80f, (float)Normals[I].Z));
 		C = FMath::Lerp(Sand, C, FMath::SmoothStep(SeaLevel + 15.f, SeaLevel + 90.f, (float)V.Z));
 		Colors[I] = C;
 	}
@@ -137,5 +149,56 @@ void ATerrainActor::Generate()
 	if (BaseMaterial)
 	{
 		ProcMesh->SetMaterial(0, BaseMaterial);
+	}
+
+	ScatterGrass();
+}
+
+void ATerrainActor::ScatterGrass()
+{
+	// Optional grass library (third-party); skipped silently when not installed
+	const TCHAR* Paths[] = {
+		TEXT("/Game/PN_GrassLibrary/Meshes/grassMesh/grass_01_01_mesh.grass_01_01_mesh"),
+		TEXT("/Game/PN_GrassLibrary/Meshes/grassMesh/grass_06_02_mesh.grass_06_02_mesh"),
+		TEXT("/Game/PN_GrassLibrary/Meshes/grassMesh/grass_09_04_mesh.grass_09_04_mesh"),
+		TEXT("/Game/PN_GrassLibrary/Meshes/grassMesh/grass_03_05_mesh.grass_03_05_mesh") };
+	for (int32 L = 0; L < GrassLayers.Num(); ++L)
+	{
+		UStaticMesh* GrassMesh = LoadObject<UStaticMesh>(nullptr, Paths[L], nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!GrassMesh) return;
+		GrassLayers[L]->SetStaticMesh(GrassMesh);
+	}
+
+	TArray<TArray<FTransform>> PerLayer;
+	PerLayer.SetNum(GrassLayers.Num());
+	// Mostly short turf, a little of the taller clumps
+	const float Weights[] = { 0.55f, 0.85f, 0.95f, 1.0f };
+
+	FRandomStream Rng(1337);
+	const float Radius = Cells * CellSize * 0.5f;
+	for (int32 I = 0; I < GrassAttempts; ++I)
+	{
+		const float X = Rng.FRandRange(-Radius, Radius);
+		const float Y = Rng.FRandRange(-Radius, Radius);
+		const float Pick = Rng.FRand();
+		const float Yaw = Rng.FRandRange(0.f, 360.f);
+		const float Scale = Rng.FRandRange(1.0f, 1.8f);
+
+		const float Z = HeightAtWorld(X, Y);
+		if (Z < SeaLevel + 100.f) continue; // sand and sea stay bare
+		const float D = 40.f;
+		const FVector N = FVector(Z - HeightAtWorld(X + D, Y), Z - HeightAtWorld(X, Y + D), D).GetSafeNormal();
+		if (N.Z < 0.78f) continue;         // bare rock on steep faces
+
+		int32 Layer = 0;
+		while (Layer < GrassLayers.Num() - 1 && Pick > Weights[FMath::Min(Layer, 3)]) ++Layer;
+		const FQuat Rot = FQuat::FindBetweenNormals(FVector::UpVector, N) * FQuat(FVector::UpVector, FMath::DegreesToRadians(Yaw));
+		PerLayer[Layer].Emplace(Rot, FVector(X, Y, Z - 3.f), FVector(Scale));
+	}
+
+	for (int32 L = 0; L < GrassLayers.Num(); ++L)
+	{
+		GrassLayers[L]->ClearInstances();
+		GrassLayers[L]->AddInstances(PerLayer[L], false);
 	}
 }

@@ -35,14 +35,18 @@ void ASurvivalGameMode::BeginPlay()
 	// Debug: launch with -IRLShot to auto-capture a screenshot a few seconds in
 	if (FParse::Param(FCommandLine::Get(), TEXT("IRLShot")))
 	{
+		float ShotDelay = 12.f;
+		FParse::Value(FCommandLine::Get(), TEXT("IRLShotDelay="), ShotDelay);
 		FTimerHandle ShotTimer;
 		GetWorldTimerManager().SetTimer(ShotTimer, [this]()
 		{
 			if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
 			{
+				extern ENGINE_API float GAverageFPS;
+				UE_LOG(LogTemp, Display, TEXT("IRLShot average FPS: %.0f"), GAverageFPS);
 				PC->ConsoleCommand(TEXT("HighResShot 1280x720"));
 			}
-		}, 12.f, false);
+		}, ShotDelay, false);
 
 		// Optional viewpoint: -IRLShotAt=X,Y,Yaw,Pitch
 		FString At;
@@ -122,6 +126,9 @@ void ASurvivalGameMode::SpawnResourceNodes()
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
+	// Fixed seed: the same island layout every session
+	FRandomStream Rng(2024);
+
 	auto SpawnRing = [&](int32 Count, EItemId Yield, ENodeVisual Visual)
 	{
 		for (int32 i = 0; i < Count; ++i)
@@ -130,8 +137,8 @@ void ASurvivalGameMode::SpawnResourceNodes()
 			FVector Loc = FVector::ZeroVector;
 			for (int32 Try = 0; Try < 10; ++Try)
 			{
-				const float Angle = FMath::FRandRange(0.f, 2.f * PI);
-				const float Radius = FMath::FRandRange(WorldRadiusMin, WorldRadius);
+				const float Angle = Rng.FRandRange(0.f, 2.f * PI);
+				const float Radius = Rng.FRandRange(WorldRadiusMin, WorldRadius);
 				const FVector XY(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, 0.f);
 				Loc = FVector(XY.X, XY.Y, FindGroundZ(XY));
 				if (Loc.Z > 130.f) break;

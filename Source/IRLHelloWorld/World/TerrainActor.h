@@ -31,6 +31,15 @@ protected:
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> Water;
 
+	// Ground cover: instanced grass, generated from the same seed on every machine
+	UPROPERTY(VisibleAnywhere)
+	TArray<TObjectPtr<class UHierarchicalInstancedStaticMeshComponent>> GrassLayers;
+
+	UPROPERTY(EditDefaultsOnly)
+	int32 GrassAttempts = 200000;
+
+	void ScatterGrass();
+
 	// World-wide grade: the template map's auto exposure washes everything out
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<class UPostProcessComponent> PostFX;

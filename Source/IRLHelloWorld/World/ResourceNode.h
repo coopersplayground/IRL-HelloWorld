@@ -57,6 +57,20 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	TObjectPtr<UStaticMeshComponent> Canopy3;
 
+	// Scanned vegetation (skeletal: Megaplant assets ship with wind skeletons)
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	TObjectPtr<USkeletalMeshComponent> Plant;
+
+	// Optional third-party assets; shape-built fallbacks are used when absent
+	UPROPERTY()
+	TArray<TObjectPtr<USkeletalMesh>> TreeMeshes;
+
+	UPROPERTY()
+	TArray<TObjectPtr<USkeletalMesh>> FernMeshes;
+
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> RockMaterial;
+
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> SphereMesh;
 
@@ -84,8 +98,12 @@ protected:
 	void OnRep_Visual();
 
 	void ApplyVisual();
-	void TintPart(UStaticMeshComponent* Part, const FLinearColor& Color);
-	void SetPart(UStaticMeshComponent* Part, UStaticMesh* Shape, const FVector& Loc, const FVector& Scale, const FLinearColor& Color, const FRotator& Rot = FRotator::ZeroRotator);
+	void TintPart(UStaticMeshComponent* Part, const FLinearColor& Color, UMaterialInterface* Material = nullptr);
+	void SetNativePart(UStaticMeshComponent* Part, UStaticMesh* Shape, const FVector& Loc, const FVector& Scale, const FRotator& Rot);
+	void LoadOptionalAssets();
+	bool bOptionalAssetsLoaded = false;
+	void SetCollider(UStaticMesh* Shape, const FVector& Loc, const FVector& Scale);
+	void SetPart(UStaticMeshComponent* Part, UStaticMesh* Shape, const FVector& Loc, const FVector& Scale, const FLinearColor& Color, const FRotator& Rot = FRotator::ZeroRotator, UMaterialInterface* Material = nullptr);
 
 	// Cached in ctor (FObjectFinder only legal there) for runtime tinting
 	UPROPERTY()

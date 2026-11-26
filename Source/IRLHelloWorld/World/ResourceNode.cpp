@@ -5,6 +5,8 @@
 #include "Components/SceneComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 
 AResourceNode::AResourceNode()
 {
@@ -36,6 +38,10 @@ AResourceNode::AResourceNode()
 	CylinderMesh = Cylinder.Object;
 	ConeMesh = Cone.Object;
 
+	Plant = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Plant"));
+	Plant->SetupAttachment(SceneRoot);
+	Plant->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BaseMat(TEXT("/Game/Materials/M_Prop.M_Prop"));
 	if (BaseMat.Succeeded())
 	{
@@ -43,7 +49,27 @@ AResourceNode::AResourceNode()
 	}
 
 	HitsRemaining = MaxHits;
-	ApplyVisual();
+}
+
+// Third-party assets are loaded at spawn time, never from the class default object:
+// they depend on plugin modules that are not up yet when this module's CDOs are built.
+void AResourceNode::LoadOptionalAssets()
+{
+	if (bOptionalAssetsLoaded) return;
+	bOptionalAssetsLoaded = true;
+	for (const TCHAR* Path : {
+		TEXT("/Game/Megaplant_Library/Tree_Utah_Juniper/Tree_Utah_Juniper_01/Tree_Utah_Juniper_01_A.Tree_Utah_Juniper_01_A"),
+		TEXT("/Game/Megaplant_Library/Tree_Utah_Juniper/Tree_Utah_Juniper_01/Tree_Utah_Juniper_01_B.Tree_Utah_Juniper_01_B") })
+	{
+		if (USkeletalMesh* M = LoadObject<USkeletalMesh>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet)) TreeMeshes.Add(M);
+	}
+	for (const TCHAR* Path : {
+		TEXT("/Game/Megaplant_Library/Plant_Bracken_Fern/Plant_Bracken_Fern_01/Plant_Bracken_Fern_01_A.Plant_Bracken_Fern_01_A"),
+		TEXT("/Game/Megaplant_Library/Plant_Bracken_Fern/Plant_Bracken_Fern_01/Plant_Bracken_Fern_01_B.Plant_Bracken_Fern_01_B") })
+	{
+		if (USkeletalMesh* M = LoadObject<USkeletalMesh>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet)) FernMeshes.Add(M);
+	}
+	RockMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_Rock.M_Rock"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 }
 
 void AResourceNode::BeginPlay()
@@ -125,27 +151,50 @@ void AResourceNode::OnRep_Visual()
 	ApplyVisual();
 }
 
-void AResourceNode::TintPart(UStaticMeshComponent* Part, const FLinearColor& Color)
+void AResourceNode::TintPart(UStaticMeshComponent* Part, const FLinearColor& Color, UMaterialInterface* Material)
 {
-	if (Part && BaseMaterial)
+	UMaterialInterface* Base = Material ? Material : BaseMaterial.Get();
+	if (Part && Base)
 	{
-		UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(BaseMaterial, Part);
+		UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(Base, Part);
 		Mat->SetVectorParameterValue("Color", Color);
 		Part->SetMaterial(0, Mat);
 	}
 }
 
-void AResourceNode::SetPart(UStaticMeshComponent* Part, UStaticMesh* Shape, const FVector& Loc, const FVector& Scale, const FLinearColor& Color, const FRotator& Rot)
+// Asset with its own authored materials (no tint override)
+void AResourceNode::SetNativePart(UStaticMeshComponent* Part, UStaticMesh* Shape, const FVector& Loc, const FVector& Scale, const FRotator& Rot)
+{
+	Part->SetHiddenInGame(false);
+	Part->EmptyOverrideMaterials();
+	Part->SetStaticMesh(Shape);
+	Part->SetRelativeLocationAndRotation(Loc, Rot);
+	Part->SetRelativeScale3D(Scale);
+}
+
+// Invisible body that blocks movement and catches the interact trace
+void AResourceNode::SetCollider(UStaticMesh* Shape, const FVector& Loc, const FVector& Scale)
+{
+	Mesh->SetStaticMesh(Shape);
+	Mesh->SetRelativeLocationAndRotation(Loc, FRotator::ZeroRotator);
+	Mesh->SetRelativeScale3D(Scale);
+	Mesh->SetVisibility(false);
+	Mesh->SetCastShadow(false);
+}
+
+void AResourceNode::SetPart(UStaticMeshComponent* Part, UStaticMesh* Shape, const FVector& Loc, const FVector& Scale, const FLinearColor& Color, const FRotator& Rot, UMaterialInterface* Material)
 {
 	Part->SetHiddenInGame(false);
 	Part->SetStaticMesh(Shape);
 	Part->SetRelativeLocationAndRotation(Loc, Rot);
 	Part->SetRelativeScale3D(Scale);
-	TintPart(Part, Color);
+	TintPart(Part, Color, Material);
 }
 
 void AResourceNode::ApplyVisual()
 {
+	LoadOptionalAssets();
+
 	// Deterministic per-position variation: server and clients build the same shape
 	// without replicating anything beyond the visual type.
 	const FVector P = GetActorLocation();
@@ -158,12 +207,26 @@ void AResourceNode::ApplyVisual()
 	Canopy->SetHiddenInGame(true);
 	Canopy2->SetHiddenInGame(true);
 	Canopy3->SetHiddenInGame(true);
+	Plant->SetHiddenInGame(true);
+	Mesh->SetVisibility(true);
+	Mesh->SetCastShadow(true);
 
 	// Basic shapes are 100uu across, centered on their pivot.
 	switch (Visual)
 	{
 	case ENodeVisual::Tree:
 	{
+		if (TreeMeshes.Num() > 0)
+		{
+			// Scanned tree + invisible trunk collider
+			const float TS = S * 1.35f;
+			Plant->SetSkeletalMesh(TreeMeshes[Rng.RandRange(0, TreeMeshes.Num() - 1)]);
+			Plant->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator(0.f, Yaw, 0.f));
+			Plant->SetRelativeScale3D(FVector(TS));
+			Plant->SetHiddenInGame(false);
+			SetCollider(CylinderMesh, FVector(0.f, 0.f, 110.f * TS), FVector(0.7f * TS, 0.7f * TS, 2.2f * TS));
+			break;
+		}
 		const FLinearColor Bark(0.11f, 0.065f, 0.035f);
 		if (Rng.FRand() < 0.45f)
 		{
@@ -190,13 +253,24 @@ void AResourceNode::ApplyVisual()
 	{
 		const FLinearColor Stone = Shade(FLinearColor(0.2f, 0.19f, 0.18f));
 		const FRotator Tilt(Rng.FRandRange(-12.f, 12.f), Yaw, Rng.FRandRange(-12.f, 12.f));
-		SetPart(Mesh, SphereMesh, Off(0, 0, 35), FVector(2.4f, 1.8f, 1.3f) * S, Stone, Tilt);
-		SetPart(Canopy, SphereMesh, Off(95, 30, 20), FVector(1.4f, 1.6f, 0.9f) * S, Stone * 0.85f, Tilt);
+		SetPart(Mesh, SphereMesh, Off(0, 0, 35), FVector(2.4f, 1.8f, 1.3f) * S, Stone, Tilt, RockMaterial);
+		SetPart(Canopy, SphereMesh, Off(95, 30, 20), FVector(1.4f, 1.6f, 0.9f) * S, Stone * 0.85f, Tilt, RockMaterial);
 		break;
 	}
 
 	case ENodeVisual::Bush:
 	{
+		if (FernMeshes.Num() > 0)
+		{
+			// Scanned fern (fiber) + invisible collider
+			const float FS = S * 1.6f;
+			Plant->SetSkeletalMesh(FernMeshes[Rng.RandRange(0, FernMeshes.Num() - 1)]);
+			Plant->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator(0.f, Yaw, 0.f));
+			Plant->SetRelativeScale3D(FVector(FS));
+			Plant->SetHiddenInGame(false);
+			SetCollider(SphereMesh, FVector(0.f, 0.f, 45.f * FS), FVector(1.0f * FS, 1.0f * FS, 1.0f * FS));
+			break;
+		}
 		const FLinearColor Leaf = Shade(FLinearColor(0.07f, 0.19f, 0.04f));
 		SetPart(Mesh, SphereMesh, Off(0, 0, 38), FVector(1.3f, 1.3f, 1.0f) * S, Leaf);
 		SetPart(Canopy, SphereMesh, Off(45, 20, 30), FVector(0.9f, 0.9f, 0.75f) * S, Leaf * 0.9f);
