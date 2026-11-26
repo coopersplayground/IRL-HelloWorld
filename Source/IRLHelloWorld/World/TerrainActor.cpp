@@ -93,7 +93,7 @@ void ATerrainActor::Generate()
 	TArray<FVector2D> UVs;
 
 	Vertices.SetNumUninitialized(VertsPerSide * VertsPerSide);
-	Normals.SetNumUninitialized(VertsPerSide * VertsPerSide);
+	Normals.SetNumZeroed(VertsPerSide * VertsPerSide); // accumulated with += below, so must start at zero
 	UVs.SetNumUninitialized(VertsPerSide * VertsPerSide);
 
 	const float Half = Cells * CellSize * 0.5f;

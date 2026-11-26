@@ -63,6 +63,9 @@ void ASurvivalGameMode::BeginPlay()
 				{
 					PC->GetPawn()->SetActorLocation(FVector(XY.X, XY.Y, FindGroundZ(XY) + 120.f));
 					PC->SetControlRotation(Rot);
+					// Real mouse/keyboard would otherwise drift the capture viewpoint
+					PC->SetIgnoreLookInput(true);
+					PC->SetIgnoreMoveInput(true);
 				}
 			}, 6.f, false);
 		}
