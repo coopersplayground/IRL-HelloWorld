@@ -6,6 +6,16 @@
 #include "World/Interactable.h"
 #include "ResourceNode.generated.h"
 
+class UMaterialInterface;
+
+UENUM(BlueprintType)
+enum class ENodeVisual : uint8
+{
+	Tree,
+	Rock,
+	Bush
+};
+
 UCLASS()
 class IRLHELLOWORLD_API AResourceNode : public AActor, public IInteractable
 {
@@ -19,24 +29,24 @@ public:
 	virtual void Interact_Implementation(AActor* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 
-	// Hit a node with a tool — distinct from interact so tools can
-	// have different yields later.
 	UFUNCTION(BlueprintCallable, Category="Harvest")
 	void Harvest(AActor* Harvester, int32 ToolTier = 0);
+
+	// Visual type is replicated; clients reconstruct the look via OnRep.
+	UPROPERTY(ReplicatedUsing=OnRep_Visual)
+	ENodeVisual Visual = ENodeVisual::Tree;
+
+	void SetVisual(ENodeVisual Type);
 
 	UPROPERTY(EditAnywhere, Category="Harvest")
 	FItemStack YieldPerHit;
 
-	// Replicated tint — material overrides don't replicate, so the
-	// color itself does and clients re-apply it via OnRep.
-	UPROPERTY(ReplicatedUsing=OnRep_TintColor)
-	FLinearColor TintColor = FLinearColor::White;
-
-	void Tint(const FLinearColor& Color);
-
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
-	TObjectPtr<UStaticMeshComponent> Mesh;
+	TObjectPtr<UStaticMeshComponent> Mesh;   // trunk / rock / bush body
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	TObjectPtr<UStaticMeshComponent> Canopy; // leaves — trees only
 
 	UPROPERTY(EditDefaultsOnly, Category="Harvest")
 	float MaxHits = 5.f;
@@ -51,7 +61,14 @@ protected:
 	void OnRep_HitsRemaining();
 
 	UFUNCTION()
-	void OnRep_TintColor();
+	void OnRep_Visual();
+
+	void ApplyVisual();
+	void TintPart(UStaticMeshComponent* Part, const FLinearColor& Color);
+
+	// Cached in ctor (FObjectFinder only legal there) for runtime tinting
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> BaseMaterial;
 
 	void Deplete();
 	void Respawn();

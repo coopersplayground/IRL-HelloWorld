@@ -6,6 +6,7 @@
 #include "SurvivalCharacter.generated.h"
 
 class UCameraComponent;
+class UStaticMeshComponent;
 class UInventoryComponent;
 class UCraftingComponent;
 class ABuildablePiece;
@@ -30,6 +31,20 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	TObjectPtr<UCraftingComponent> Crafting;
+
+	// Blocky body parts — visible to other players, hidden from self
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> BodyTorso;
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> BodyHead;
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> BodyArmL;
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> BodyArmR;
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> BodyLegL;
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<UStaticMeshComponent> BodyLegR;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category="Build")
 	EItemId SelectedBuildItem = EItemId::None;

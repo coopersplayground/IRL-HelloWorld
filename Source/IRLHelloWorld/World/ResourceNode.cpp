@@ -13,20 +13,33 @@ AResourceNode::AResourceNode()
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	RootComponent = Mesh;
 
+	Canopy = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Canopy"));
+	Canopy->SetupAttachment(Mesh);
+	// Leaves don't block shots or movement — walk under trees
+	Canopy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (Cube.Succeeded())
 	{
 		Mesh->SetStaticMesh(Cube.Object);
+		Canopy->SetStaticMesh(Cube.Object);
+	}
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BaseMat(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	if (BaseMat.Succeeded())
+	{
+		BaseMaterial = BaseMat.Object;
 	}
 
 	HitsRemaining = MaxHits;
+	ApplyVisual();
 }
 
 void AResourceNode::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AResourceNode, HitsRemaining);
-	DOREPLIFETIME(AResourceNode, TintColor);
+	DOREPLIFETIME(AResourceNode, Visual);
 }
 
 void AResourceNode::Interact_Implementation(AActor* Interactor)
@@ -79,21 +92,62 @@ void AResourceNode::Respawn()
 	Mesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 }
 
-void AResourceNode::Tint(const FLinearColor& Color)
+void AResourceNode::OnRep_HitsRemaining()
 {
-	TintColor = Color;
-	OnRep_TintColor();
 }
 
-void AResourceNode::OnRep_TintColor()
+void AResourceNode::SetVisual(ENodeVisual Type)
 {
-	if (Mesh && Mesh->GetMaterial(0))
+	Visual = Type;
+	ApplyVisual();
+}
+
+void AResourceNode::OnRep_Visual()
+{
+	ApplyVisual();
+}
+
+void AResourceNode::TintPart(UStaticMeshComponent* Part, const FLinearColor& Color)
+{
+	if (Part && BaseMaterial)
 	{
-		UMaterialInstanceDynamic* Mat = Mesh->CreateAndSetMaterialInstanceDynamic(0);
-		Mat->SetVectorParameterValue("Color", TintColor);
+		UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(BaseMaterial, Part);
+		Mat->SetVectorParameterValue("Color", Color);
+		Part->SetMaterial(0, Mat);
 	}
 }
 
-void AResourceNode::OnRep_HitsRemaining()
+void AResourceNode::ApplyVisual()
 {
+	// Engine cube is 100uu centered; scales/offsets below are in that space.
+	switch (Visual)
+	{
+	case ENodeVisual::Tree:
+		// Brown trunk + green cube canopy on top
+		Mesh->SetHiddenInGame(false);
+		Canopy->SetHiddenInGame(false);
+		Mesh->SetRelativeScale3D(FVector(0.45f, 0.45f, 4.f));
+		Mesh->SetRelativeLocation(FVector(0.f, 0.f, 200.f));
+		Canopy->SetRelativeScale3D(FVector(2.4f, 2.4f, 1.6f));
+		Canopy->SetRelativeLocation(FVector(0.f, 0.f, 330.f));
+		TintPart(Mesh, FLinearColor(0.35f, 0.2f, 0.08f));
+		TintPart(Canopy, FLinearColor(0.1f, 0.45f, 0.1f));
+		break;
+
+	case ENodeVisual::Rock:
+		Mesh->SetHiddenInGame(false);
+		Canopy->SetHiddenInGame(true);
+		Mesh->SetRelativeScale3D(FVector(2.2f, 1.8f, 1.2f));
+		Mesh->SetRelativeLocation(FVector(0.f, 0.f, 55.f));
+		TintPart(Mesh, FLinearColor(0.4f, 0.4f, 0.45f));
+		break;
+
+	case ENodeVisual::Bush:
+		Mesh->SetHiddenInGame(false);
+		Canopy->SetHiddenInGame(true);
+		Mesh->SetRelativeScale3D(FVector(1.1f, 1.1f, 0.7f));
+		Mesh->SetRelativeLocation(FVector(0.f, 0.f, 35.f));
+		TintPart(Mesh, FLinearColor(0.25f, 0.5f, 0.15f));
+		break;
+	}
 }

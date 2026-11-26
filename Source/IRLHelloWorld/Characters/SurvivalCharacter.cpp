@@ -6,6 +6,10 @@
 #include "World/ResourceNode.h"
 #include "Building/BuildablePiece.h"
 #include "GameMode/SurvivalGameMode.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Engine/StaticMesh.h"
+#include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 
 ASurvivalCharacter::ASurvivalCharacter()
@@ -17,7 +21,36 @@ ASurvivalCharacter::ASurvivalCharacter()
 	FirstPersonCamera->SetRelativeLocation(FVector(-10.f, 0.f, 60.f));
 	FirstPersonCamera->bUsePawnControlRotation = true;
 
-	// No visible body needed in first person; capsule handles collision.
+	// Blocky body for other players (Minecraft-Steve silhouette).
+	// Hidden from the owning client's own view via SetOwnerNoSee.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cube(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BaseMat(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+
+	auto MakePart = [&](const TCHAR* Name, const FVector& Loc, const FVector& Scale, const FLinearColor& Color)
+	{
+		UStaticMeshComponent* Part = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		Part->SetupAttachment(GetMesh());
+		Part->SetRelativeLocation(Loc);
+		Part->SetRelativeScale3D(Scale);
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetOwnerNoSee(true);
+		if (Cube.Succeeded()) Part->SetStaticMesh(Cube.Object);
+		if (BaseMat.Succeeded())
+		{
+			UMaterialInstanceDynamic* Mat = UMaterialInstanceDynamic::Create(BaseMat.Object, Part);
+			Mat->SetVectorParameterValue("Color", Color);
+			Part->SetMaterial(0, Mat);
+		}
+		return Part;
+	};
+
+	// Skeletal mesh origin sits at capsule bottom; offsets are from there
+	BodyLegL = MakePart(TEXT("BodyLegL"), FVector(0.f, -12.f, -45.f), FVector(0.16f, 0.2f, 0.9f), FLinearColor(0.15f, 0.2f, 0.45f));
+	BodyLegR = MakePart(TEXT("BodyLegR"), FVector(0.f,  12.f, -45.f), FVector(0.16f, 0.2f, 0.9f), FLinearColor(0.15f, 0.2f, 0.45f));
+	BodyTorso = MakePart(TEXT("BodyTorso"), FVector(0.f, 0.f, -15.f), FVector(0.3f, 0.5f, 0.6f), FLinearColor(0.15f, 0.45f, 0.5f));
+	BodyArmL = MakePart(TEXT("BodyArmL"), FVector(0.f, -45.f, -10.f), FVector(0.14f, 0.16f, 0.7f), FLinearColor(0.85f, 0.65f, 0.45f));
+	BodyArmR = MakePart(TEXT("BodyArmR"), FVector(0.f,  45.f, -10.f), FVector(0.14f, 0.16f, 0.7f), FLinearColor(0.85f, 0.65f, 0.45f));
+	BodyHead = MakePart(TEXT("BodyHead"), FVector(0.f, 0.f, 35.f), FVector(0.35f, 0.35f, 0.35f), FLinearColor(0.85f, 0.65f, 0.45f));
 
 	Inventory = CreateDefaultSubobject<UInventoryComponent>(TEXT("Inventory"));
 	Crafting = CreateDefaultSubobject<UCraftingComponent>(TEXT("Crafting"));
@@ -156,6 +189,7 @@ void ASurvivalCharacter::ServerPlaceBuildable_Implementation(FVector Location, F
 
 	if (ABuildablePiece* Piece = GetWorld()->SpawnActor<ABuildablePiece>(BuildableClass, Location, Rotation, Params))
 	{
+		Piece->SetPieceItemId(ItemId);
 		Piece->SetOwningPlayer(GetPlayerState());
 	}
 }

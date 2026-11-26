@@ -37,6 +37,9 @@ protected:
 	int32 RockCount = 25;
 
 	UPROPERTY(EditDefaultsOnly, Category="World")
+	int32 BushCount = 20;
+
+	UPROPERTY(EditDefaultsOnly, Category="World")
 	float WorldRadius = 2500.f;
 
 	UPROPERTY(EditDefaultsOnly, Category="World")
